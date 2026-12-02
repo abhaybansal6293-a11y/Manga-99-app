@@ -126,13 +126,17 @@
     .poster-img-wrap { position: relative; width: 100%; aspect-ratio: 2 / 3; background: #181b24; overflow: hidden; border-radius: 8px; }
     .poster-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .badge-tl {
-      position: absolute; top: 7px; left: 7px; font-size: 9px; font-weight: 900; padding: 3px 7px;
-      border-radius: 6px; color: #fff; background: rgba(16, 185, 129, 0.92); z-index: 2;
+      position: absolute; top: 6px; left: 6px; font-size: 8.5px; font-weight: 900; padding: 2.5px 6px;
+      border-radius: 5px; color: #fff; background: rgba(16, 185, 129, 0.96); z-index: 2;
+      white-space: nowrap; max-width: calc(100% - 12px); overflow: visible; line-height: 1.2;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.45);
     }
-    .badge-tl.ongoing { background: rgba(59, 130, 246, 0.92); }
+    .badge-tl.ongoing { background: rgba(59, 130, 246, 0.96); }
     .badge-lang-tr {
-      position: absolute; top: 7px; right: 7px; font-size: 9px; font-weight: 900; padding: 3px 7px;
-      border-radius: 6px; background: rgba(255, 94, 0, 0.92); color: #fff; z-index: 2;
+      position: absolute; bottom: 6px; right: 6px; font-size: 8.5px; font-weight: 900; padding: 2.5px 6px;
+      border-radius: 5px; background: rgba(255, 94, 0, 0.96); color: #fff; z-index: 2;
+      white-space: nowrap; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; line-height: 1.2;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.45);
     }
     .badge-rating-br { display: none !important; }
     .badge-saved {
@@ -383,17 +387,43 @@
     }
     .hero-card { touch-action: pan-y; }
 
-    /* Continue Watching Progress Bar */
+    /* Crunchyroll-Style Continue Watching Wide Landscape Card */
+    .cw-row { display: flex; gap: 12px; overflow-x: auto; padding: 0 14px 10px; scrollbar-width: none; scroll-snap-type: x mandatory; scroll-behavior: smooth; }
+    .cw-row::-webkit-scrollbar { display: none; }
+    .cr-cw-card {
+      position: relative; flex: 0 0 84%; max-width: 340px; aspect-ratio: 16 / 9;
+      border-radius: 6px; overflow: hidden; background: #141720; cursor: pointer;
+      scroll-snap-align: start; box-shadow: 0 8px 22px rgba(0,0,0,0.55);
+    }
+    .cr-cw-card img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; display: block; }
+    .cr-cw-grad {
+      position: absolute; inset: 0;
+      background: linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.32) 55%, rgba(0,0,0,0.08) 100%);
+      display: flex; align-items: flex-end; justify-content: space-between;
+      padding: 12px 12px 14px; gap: 10px;
+    }
+    .cr-cw-left { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; }
+    .cr-cw-play { font-size: 16px; color: #fff; flex-shrink: 0; line-height: 1; }
+    .cr-cw-title {
+      font-size: 13px; font-weight: 800; color: #fff;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      text-shadow: 0 1px 6px rgba(0,0,0,0.9);
+    }
+    .cr-cw-sub {
+      font-size: 11px; font-weight: 700; color: #e2e8f0; margin-top: 2px;
+      text-shadow: 0 1px 6px rgba(0,0,0,0.9);
+    }
+    .cr-cw-rem {
+      background: rgba(12, 14, 20, 0.85); color: #f8fafc;
+      font-size: 10px; font-weight: 800; padding: 3px 7px; border-radius: 4px;
+      white-space: nowrap; flex-shrink: 0;
+    }
     .cw-progress-track {
-      position: absolute; bottom: 0; left: 0; right: 0; height: 4px;
-      background: rgba(255,255,255,0.22); z-index: 4;
+      position: absolute; bottom: 0; left: 0; right: 0; height: 3px;
+      background: rgba(255,255,255,0.25); z-index: 4;
     }
     .cw-progress-fill {
       height: 100%; background: var(--primary); transition: width 0.25s ease;
-    }
-    .cw-ep-tag {
-      position: absolute; bottom: 8px; left: 7px; font-size: 9px; font-weight: 900;
-      padding: 3px 7px; border-radius: 6px; background: rgba(0,0,0,0.82); color: #fff; z-index: 3;
     }
 
     /* 24-Hour Ad-Free Pass Banner & Gate */
@@ -483,20 +513,19 @@
 
     <div class="hero-wrap" id="heroContainer"></div>
 
-    <!-- देखना जारी रखें (Continue Watching) -->
-    <div id="continueWatchingWrap" style="display:none;">
-      <div class="sec-head">
-        <div class="sec-title">▶ देखना जारी रखें (Continue Watching)</div>
-        <span style="font-size:11px; color:var(--muted); font-weight:700;">यहीं से शुरू करें</span>
-      </div>
-      <div class="h-row" id="continueWatchingRow"></div>
-    </div>
-
     <div class="sec-head"><div class="sec-title">🆕 आज के नए एपिसोड (Latest)</div></div>
     <div class="h-row" id="latestRow"></div>
 
     <div class="sec-head"><div class="sec-title">🔥 टॉप पिक्स आपके लिए (Top Picks)</div></div>
     <div class="h-row" id="topPicksRow"></div>
+
+    <!-- देखना जारी रखें (Continue Watching - Crunchyroll Style) -->
+    <div id="continueWatchingWrap" style="display:none;">
+      <div class="sec-head">
+        <div class="sec-title">▶ देखना जारी रखें (Continue Watching)</div>
+      </div>
+      <div class="cw-row" id="continueWatchingRow"></div>
+    </div>
 
     <div id="crunchyGenreRows"></div>
 
@@ -612,6 +641,10 @@
         <input type="hidden" id="editSeriesIdx" value="-1" />
         <input type="hidden" id="editEpIdx" value="-1" />
 
+        <div style="display:flex; gap:6px; align-items:center; margin-top:8px;">
+          <input type="text" class="inp" style="margin-top:0; flex:1;" id="admSeriesPickSearch" placeholder="🔍 Search anime (पुरानी सीरीज़ खोजें)..." oninput="filterExistingSeriesDropdown()" />
+          <button type="button" class="p-pill" onclick="clearSeriesPickSearch()">✕</button>
+        </div>
         <select class="inp" id="existingSeriesDrop" onchange="fillSeriesForAdmin()">
           <option value="-1">-- नई सीरीज़ बनाएं या पुरानी चुनें --</option>
         </select>
@@ -702,7 +735,11 @@
       </div>
 
       <div class="card-box">
-        <div style="font-size:14px; font-weight:800;">📂 अपलोड की गई सीरीज़ व एपिसोड्स</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div style="font-size:14px; font-weight:800;">📂 अपलोड की गई सीरीज़ व एपिसोड्स</div>
+          <button type="button" class="p-pill" onclick="clearAdminSearch()">साफ़ करें</button>
+        </div>
+        <input type="text" class="inp" id="adminSearchInp" placeholder="🔍 Search anime (एनिमे नाम, भाषा या एपिसोड खोजें)..." oninput="renderAdminSeriesOnly()" onkeyup="renderAdminSeriesOnly()" />
         <div id="adminSeriesList" style="margin-top:8px;"></div>
       </div>
     </div>
@@ -984,7 +1021,8 @@
     { key: 'सुपरनेचुरल', label: '🔮 सुपरनेचुरल (Supernatural)' },
     { key: 'स्पोर्ट्स', label: '⚽ स्पोर्ट्स (Sports)' },
     { key: 'स्लाइस ऑफ़ लाइफ़', label: '🌸 स्लाइस ऑफ़ लाइफ़' },
-    { key: 'इसेकाई', label: '🌀 इसेकाई (Isekai)' }
+    { key: 'इसेकाई', label: '🌀 इसेकाई (Isekai)' },
+    { key: 'मूवी', label: '🎬 मूवी (Movie)' }
   ];
 
   // लोडिंग स्क्रीन बैकग्राउंड म्यूजिक (केवल बैकग्राउंड आवाज़/म्यूजिक, कोई AI वॉयस नहीं)
@@ -1820,6 +1858,12 @@
     });
   }
 
+  function formatRemainingBadge(remSec) {
+    const sec = Math.max(60, Math.floor(Number(remSec) || 0));
+    const mins = Math.ceil(sec / 60);
+    return `${mins}m बचे`;
+  }
+
   function renderContinueWatching() {
     const wrap = document.getElementById('continueWatchingWrap');
     const row = document.getElementById('continueWatchingRow');
@@ -1828,7 +1872,7 @@
     const list = cloudState.animeList || [];
     const items = [];
     for (const [k, p] of Object.entries(progress)) {
-      if (!p || Number(p.time) < 10) continue;
+      if (!p || Number(p.time) < 5) continue;
       const [aId, epId] = k.split(':');
       const anime = list.find(x => x.id === aId);
       if (!anime) continue;
@@ -1838,7 +1882,8 @@
       const dur = Number(p.duration) || 0;
       const pct = dur > 0 ? Math.min(98, Math.max(4, Math.round((Number(p.time) / dur) * 100))) : 25;
       if (pct >= 96) continue;
-      items.push({ anime, ep, epIdx, pct, time: Number(p.time), updatedAt: Number(p.updatedAt || 0) });
+      const remSec = dur > 0 ? Math.max(60, dur - Number(p.time)) : 1200;
+      items.push({ anime, ep, epIdx, pct, remSec, updatedAt: Number(p.updatedAt || 0) });
     }
     items.sort((a, b) => b.updatedAt - a.updatedAt);
     if (!items.length) {
@@ -1846,17 +1891,25 @@
       return;
     }
     wrap.style.display = 'block';
+    const fallbackImg = "data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360' viewBox='0 0 640 360'%3E%3Crect width='640' height='360' fill='%23161922'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='36' font-weight='bold'%3EMANGA 99%3C/text%3E%3C/svg%3E";
     row.innerHTML = items.slice(0, 12).map(it => {
-      const poster = safeMediaUrl(it.anime.poster, 'image');
+      const poster = safeMediaUrl(it.anime.poster, 'image') || fallbackImg;
+      const sNum = Number(it.ep.season || 1);
+      const epNum = Number(it.ep.num || 1);
       return `
-        <div class="poster-card h-item" onclick="launchPlayer(${jsArg(it.anime.id)}, ${it.epIdx})">
-          <div class="poster-img-wrap">
-            <span class="cw-ep-tag">S${escapeHtml(it.ep.season || 1)} Ep${escapeHtml(it.ep.num)} • ${escapeHtml(formatDurationCompact(it.time))}</span>
-            ${poster ? `<img src=\"${escapeHtml(poster)}\" loading="lazy" alt="${escapeHtml(it.anime.title)}" onerror="if(this.dataset.fb)return;this.dataset.fb=1;this.src='data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='48%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='44' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='20'%3EPoster Unavailable%3C/text%3E%3C/svg%3E';" />` : `<img src=\"data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='47%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='42' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='18'%3EPoster Unavailable%3C/text%3E%3C/svg%3E\" loading=\"lazy\" decoding=\"async\" />`}
-            <div class="cw-progress-track"><div class="cw-progress-fill" style="width:${it.pct}%;"></div></div>
+        <div class="cr-cw-card" onclick="launchPlayer(${jsArg(it.anime.id)}, ${it.epIdx})">
+          <img src="${escapeHtml(poster)}" loading="lazy" decoding="async" alt="${escapeHtml(it.anime.title)}" onerror="if(this.dataset.fb)return;this.dataset.fb=1;this.src='${fallbackImg}';" />
+          <div class="cr-cw-grad">
+            <div class="cr-cw-left">
+              <span class="cr-cw-play">▶</span>
+              <div style="min-width:0;">
+                <div class="cr-cw-title">${escapeHtml(it.anime.title)}</div>
+                <div class="cr-cw-sub">S${sNum} • एपिसोड ${epNum}</div>
+              </div>
+            </div>
+            <span class="cr-cw-rem">${escapeHtml(formatRemainingBadge(it.remSec))}</span>
           </div>
-          <div class="poster-title">${escapeHtml(it.anime.title)}</div>
-          
+          <div class="cw-progress-track"><div class="cw-progress-fill" style="width:${it.pct}%;"></div></div>
         </div>`;
     }).join('');
   }
@@ -1979,16 +2032,19 @@
         const ts = Number(ep.createdAt) || 0;
         if (ts >= maxTs) { maxTs = ts; latestEp = ep; }
       });
-      latestPerSeries.push({ a, latestEp, ts: maxTs });
+      const sNum = Number(latestEp.season || 1);
+      const seasonEpCount = eps.filter(e => Number(e.season || 1) === sNum).length;
+      latestPerSeries.push({ a, latestEp, sNum, seasonEpCount, ts: maxTs });
     });
 
     latestPerSeries.sort((x, y) => y.ts - x.ts);
     document.getElementById('latestRow').innerHTML = latestPerSeries.slice(0, 12).map(it => {
       const poster = safeMediaUrl(it.a.poster, 'image');
+      const epSummaryBadge = `S${it.sNum} Ep${it.latestEp.num} • ${it.seasonEpCount} Ep`;
       return `
       <div class="poster-card h-item" onclick="launchPlayer(${jsArg(it.a.id)})">
         <div class="poster-img-wrap">
-          <span class="badge-tl">नया • Ep ${escapeHtml(it.latestEp.num)}</span>
+          <span class="badge-tl">${escapeHtml(epSummaryBadge)}</span>
           <span class="badge-lang-tr">${escapeHtml(it.latestEp.lang || it.a.lang || 'Hindi dub')}</span>
           ${poster ? `<img src=\"${escapeHtml(poster)}\" loading="lazy" decoding="async" alt="${escapeHtml(it.a.title)}" onerror="if(this.dataset.fb)return;this.dataset.fb=1;this.src='data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='48%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='44' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='20'%3EPoster Unavailable%3C/text%3E%3C/svg%3E';" />` : `<img src=\"data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='47%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='42' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='18'%3EPoster Unavailable%3C/text%3E%3C/svg%3E\" loading=\"lazy\" decoding=\"async\" />`}
         </div>
@@ -3281,12 +3337,111 @@
       `).join('') : `<div style="font-size:11px; color:var(--muted);">अभी कोई यूज़र लॉग दर्ज नहीं है।</div>`;
     }
 
-    document.getElementById('existingSeriesDrop').innerHTML = `<option value="-1">-- नई सीरीज़ बनाएं या पुरानी चुनें --</option>` + (cloudState.animeList || []).map((a, i) => `<option value="${i}">${escapeHtml(a.title)}</option>`).join('');
+
     let tv = 0; (cloudState.animeList || []).forEach(a => tv += (a.views || 0));
     document.getElementById('adminStats').textContent = `कुल सीरीज़: ${(cloudState.animeList || []).length} • कुल व्यूज़: ${tv}`;
     document.getElementById('adminReqList').innerHTML = (cloudState.requests || []).slice(0, 8).map((r, rIdx) => `<div style="font-size:12px; padding:6px; background:var(--surface-2); border-radius:8px; margin-top:4px; display:flex; justify-content:space-between; align-items:center;"><span>📌 <b>${escapeHtml(r.title)}</b> — ${escapeHtml(r.user)}</span><button class="p-pill" style="padding:2px 7px; font-size:10px; color:#00e676;" onclick="removeRequestAdmin(${rIdx})">✓ पूर्ण</button></div>`).join('');
-    document.getElementById('adminSeriesList').innerHTML = (cloudState.animeList || []).map((a, sIdx) => `<div style="background:var(--surface-2); padding:10px; border-radius:10px; margin-top:8px;"><div style="display:flex; justify-content:space-between; align-items:center;"><b>${escapeHtml(a.title)}</b><button class="p-pill" style="color:#ff5252;" onclick="deleteSeriesAdmin(${sIdx})">हटाएं</button></div><div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">${(a.episodes || []).map((ep, eIdx) => { const langs = Object.keys(buildTracksForEpisode(ep, a.lang)).join(', '); return `<span style="display:inline-flex; gap:3px;"><button class="p-pill" onclick="loadEpForEdit(${sIdx}, ${eIdx})">✏️ S${escapeHtml(ep.season || 1)} Ep${escapeHtml(ep.num)} (${escapeHtml(langs)})</button><button class="p-pill" style="color:#ff5252;" onclick="deleteEpAdmin(${sIdx}, ${eIdx})">🗑️</button></span>`; }).join('')}</div></div>`).join('');
+    filterExistingSeriesDropdown();
+    renderAdminSeriesOnly();
   }
+
+  window.filterExistingSeriesDropdown = () => {
+    const drop = document.getElementById('existingSeriesDrop');
+    if (!drop) return;
+    const prevVal = drop.value;
+    const q = (document.getElementById('admSeriesPickSearch')?.value || '').trim().toLowerCase();
+    const matches = (cloudState.animeList || [])
+      .map((a, i) => ({ a, i }))
+      .filter(({ a }) => {
+        if (!q) return true;
+        const gText = (Array.isArray(a.genres) ? a.genres.join(' ') : (a.mood || '')).toLowerCase();
+        return (a.title || '').toLowerCase().includes(q) || gText.includes(q) || (a.lang || '').toLowerCase().includes(q);
+      });
+    drop.innerHTML = `<option value="-1">${q ? `-- मिले एनिमे (${matches.length}) --` : '-- नई सीरीज़ बनाएं या पुरानी चुनें --'}</option>` +
+      matches.map(({ a, i }) => `<option value="${i}">${escapeHtml(a.title)}</option>`).join('');
+    if (prevVal && [...drop.options].some(o => o.value === prevVal)) {
+      drop.value = prevVal;
+    } else if (q && matches.length === 1) {
+      drop.value = String(matches[0].i);
+      fillSeriesForAdmin();
+    }
+  };
+
+  window.clearSeriesPickSearch = () => {
+    const inp = document.getElementById('admSeriesPickSearch');
+    if (inp) inp.value = '';
+    filterExistingSeriesDropdown();
+  };
+
+  window.renderAdminSeriesOnly = () => {
+    const box = document.getElementById('adminSeriesList');
+    if (!box) return;
+    const admQuery = (document.getElementById('adminSearchInp')?.value || '').trim().toLowerCase();
+    const filteredSeries = (cloudState.animeList || [])
+      .map((a, sIdx) => ({ a, sIdx }))
+      .filter(({ a }) => {
+        if (!admQuery) return true;
+        const titleMatch = (a.title || '').toLowerCase().includes(admQuery);
+        const langMatch = (a.lang || '').toLowerCase().includes(admQuery);
+        const genreMatch = (Array.isArray(a.genres) ? a.genres.join(' ') : (a.mood || '')).toLowerCase().includes(admQuery);
+        const epMatch = (a.episodes || []).some(ep =>
+          `s${ep.season || 1} ep${ep.num}`.includes(admQuery) ||
+          `ep${ep.num}`.includes(admQuery) ||
+          `ep ${ep.num}`.includes(admQuery) ||
+          (ep.title || '').toLowerCase().includes(admQuery) ||
+          (ep.lang || '').toLowerCase().includes(admQuery)
+        );
+        return titleMatch || langMatch || genreMatch || epMatch;
+      });
+
+    box.innerHTML = filteredSeries.length
+      ? filteredSeries.map(({ a, sIdx }) => {
+          const sCount = new Set((a.episodes || []).map(e => Number(e.season || 1))).size;
+          return `<div style="background:var(--surface-2); padding:10px; border-radius:10px; margin-top:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+              <div><b>${escapeHtml(a.title)}</b> <span style="font-size:11px; color:var(--muted);">(${sCount} Season • ${(a.episodes || []).length} Ep)</span></div>
+              <div style="display:flex; gap:5px;">
+                <button class="p-pill" style="border-color:var(--gold); color:var(--gold);" onclick="editAnimeSeriesAdmin(${sIdx})">✏️ Anime Edit</button>
+                <button class="p-pill" style="color:#ff5252;" onclick="deleteSeriesAdmin(${sIdx})">🗑️</button>
+              </div>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+              ${(a.episodes || []).map((ep, eIdx) => {
+                const langs = Object.keys(buildTracksForEpisode(ep, a.lang)).join(', ');
+                return `<span style="display:inline-flex; gap:3px;">
+                  <button class="p-pill" onclick="loadEpForEdit(${sIdx}, ${eIdx})">✏️ Ep Edit S${escapeHtml(ep.season || 1)} Ep${escapeHtml(ep.num)} (${escapeHtml(langs)})</button>
+                  <button class="p-pill" style="color:#ff5252;" onclick="deleteEpAdmin(${sIdx}, ${eIdx})">🗑️</button>
+                </span>`;
+              }).join('')}
+            </div>
+          </div>`;
+        }).join('')
+      : `<div style="font-size:12px; color:var(--muted); padding:8px;">"${escapeHtml(admQuery)}" नाम से कोई एनिमे नहीं मिला।</div>`;
+  };
+
+  window.clearAdminSearch = () => {
+    const inp = document.getElementById('adminSearchInp');
+    if (inp) inp.value = '';
+    renderAdminSeriesOnly();
+  };
+
+  window.editAnimeSeriesAdmin = (sIdx) => {
+    playUiSound('nav');
+    const a = cloudState.animeList[sIdx];
+    if (!a) return;
+    document.getElementById('existingSeriesDrop').value = String(sIdx);
+    document.getElementById('editSeriesIdx').value = String(sIdx);
+    document.getElementById('editEpIdx').value = '-1';
+    document.getElementById('admTitle').value = a.title || '';
+    document.getElementById('admStatus').value = a.status || 'Completed';
+    renderAdminGenreCheckboxes(Array.isArray(a.genres) && a.genres.length ? a.genres : [a.mood || 'एक्शन']);
+    document.getElementById('admPoster').value = a.poster || '';
+    document.getElementById('admTrailer').value = a.trailerUrl || '';
+    const maxS = Math.max(1, ...(a.episodes || []).map(e => Number(e.season || 1)));
+    document.getElementById('admSeasonNum').value = maxS;
+    document.getElementById('admEpNum').value = (a.episodes || []).filter(e => Number(e.season || 1) === maxS).length + 1;
+    document.getElementById('admTitle').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
 
   window.removeRequestAdmin = async (rIdx) => {
     cloudState.requests.splice(rIdx, 1);
@@ -3402,7 +3557,7 @@
     document.getElementById('editSeriesIdx').value = '-1'; document.getElementById('editEpIdx').value = '-1';
     document.getElementById('admSeasonNum').value = '1';
     ['admTitle','admPoster','admTrailer','admEpNum','admEpTitle','admUrl1080','admUrl720','admUrl480','admSub'].forEach(id => document.getElementById(id).value = '');
-    document.getElementById('existingSeriesDrop').value = '-1'; const lBox = document.getElementById('adminLangTracksBox'); if (lBox) lBox.innerHTML = ''; renderAdminGenreCheckboxes(['एक्शन']);
+    const sPick = document.getElementById('admSeriesPickSearch'); if (sPick) sPick.value = ''; filterExistingSeriesDropdown(); document.getElementById('existingSeriesDrop').value = '-1'; const lBox = document.getElementById('adminLangTracksBox'); if (lBox) lBox.innerHTML = ''; renderAdminGenreCheckboxes(['एक्शन']);
   };
 
   function compressImg(file, maxW = 480, q = 0.65) {

@@ -478,6 +478,67 @@
       backface-visibility: hidden;
     }
 
+
+    /* --- MANGA READER & VOICE PIN (👂) STYLES --- */
+    .manga-card-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 0 14px 16px; }
+    .manga-book-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      overflow: hidden; cursor: pointer; display: flex; flex-direction: column;
+    }
+    .manga-book-cover { position: relative; width: 100%; aspect-ratio: 2 / 3; background: #161922; overflow: hidden; }
+    .manga-book-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .manga-book-body { padding: 9px 10px; }
+    .manga-book-title { font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .manga-book-meta { font-size: 11px; color: var(--muted); margin-top: 3px; font-weight: 700; }
+
+    #mangaReaderModal {
+      position: fixed; inset: 0; background: #07080c; z-index: 1250;
+      display: none; flex-direction: column; overflow-y: auto; padding-bottom: 84px;
+    }
+    .mr-topbar {
+      position: sticky; top: 0; z-index: 30; background: rgba(11, 13, 20, 0.96);
+      backdrop-filter: blur(10px); border-bottom: 1px solid var(--border);
+      padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .mr-pages-wrap { padding: 12px; display: flex; flex-direction: column; gap: 16px; max-width: 720px; width: 100%; margin: 0 auto; }
+    .mr-page-box {
+      position: relative; width: 100%; border-radius: 10px; overflow: hidden;
+      background: #12151e; border: 1px solid var(--border);
+    }
+    .mr-page-box img { width: 100%; height: auto; display: block; user-select: none; }
+    .ear-voice-btn {
+      position: absolute; transform: translate(-50%, -50%);
+      width: 38px; height: 38px; border-radius: 50%;
+      background: rgba(255, 94, 0, 0.94); border: 2px solid #fff;
+      color: #fff; font-size: 17px; display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; z-index: 15; box-shadow: 0 6px 18px rgba(0,0,0,0.65);
+      min-height: 38px; transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .ear-voice-btn:active { transform: translate(-50%, -50%) scale(0.92); }
+    .ear-voice-btn.playing {
+      background: #00c853; border-color: #fff;
+      animation: earPulse 0.9s infinite alternate;
+    }
+    @keyframes earPulse {
+      from { box-shadow: 0 0 0 0 rgba(0, 200, 83, 0.75); }
+      to { box-shadow: 0 0 0 11px rgba(0, 200, 83, 0); }
+    }
+
+    /* Admin Single-Photo Voice Pin Placement Canvas */
+    .adm-pin-stage {
+      position: relative; width: 100%; border-radius: 10px; overflow: hidden;
+      background: #0d0f15; border: 1.5px dashed var(--gold); margin-top: 8px; cursor: crosshair;
+    }
+    .adm-pin-stage img { width: 100%; height: auto; display: block; }
+    .adm-pin-marker {
+      position: absolute; transform: translate(-50%, -50%);
+      width: 32px; height: 32px; border-radius: 50%;
+      background: rgba(255, 94, 0, 0.95); border: 2px solid #ffc107;
+      color: #fff; font-size: 14px; display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; z-index: 12; min-height: 32px; font-weight: 900;
+    }
+    .adm-pin-marker.selected { background: #00c853; border-color: #fff; }
+
   </style>
 </head>
 <body>
@@ -742,7 +803,130 @@
         <input type="text" class="inp" id="adminSearchInp" placeholder="🔍 Search anime (एनिमे नाम, भाषा या एपिसोड खोजें)..." oninput="renderAdminSeriesOnly()" onkeyup="renderAdminSeriesOnly()" />
         <div id="adminSeriesList" style="margin-top:8px;"></div>
       </div>
+
+      <!-- मांगा डालना व मांगा एडिट पैनल (Anime Admin के बगल में) -->
+      <div class="card-box" id="mangaAdminCard" style="border-color:#38bdf8;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+          <div style="font-size:15px; font-weight:900; color:#38bdf8;">📖 मांगा डालना / मांगा एडिट</div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn-dark" onclick="resetMangaAdminForm()">+ नया मांगा</button>
+            <button type="button" class="btn-orange" onclick="saveMangaSeriesAdmin()">💾 मांगा सेव करें</button>
+          </div>
+        </div>
+
+        <input type="hidden" id="editMangaIdx" value="-1" />
+        <input type="text" class="inp" id="admMangaTitle" placeholder="मांगा का नाम *" />
+        <div class="row-2">
+          <input type="text" class="inp" id="admMangaGenre" placeholder="जॉनर (जैसे: एक्शन, मांगा, मूवी)" value="एक्शन" />
+          <select class="inp" id="admMangaStatus">
+            <option value="Ongoing">Status: Ongoing</option>
+            <option value="Completed">Status: Completed</option>
+          </select>
+        </div>
+        <input type="text" class="inp" id="admMangaCover" placeholder="मांगा कवर पोस्टर URL (या फ़ाइल चुनें)" />
+        <input type="file" class="inp" accept="image/jpeg,image/png,image/webp" onchange="uploadMangaCoverFile(event)" />
+
+        <hr style="border-color:var(--border); margin:12px 0;" />
+        <div style="font-size:13px; font-weight:900; color:var(--gold);">📚 Chapter Editing (Chapter 1, 2, 3...)</div>
+        <div style="display:flex; gap:6px; align-items:center; margin-top:8px;">
+          <select class="inp" style="margin-top:0; flex:1;" id="admMangaChapterSelect" onchange="onSelectMangaChapterForEdit()">
+            <option value="-1">-- Chapter चुनें या नया बनाएं --</option>
+          </select>
+          <button type="button" class="btn-orange" style="white-space:nowrap;" onclick="addNewMangaChapterAdmin()">+ नया Chapter</button>
+        </div>
+        <div class="row-2">
+          <input type="number" class="inp" id="admMangaChNum" placeholder="Chapter नं. (1, 2, 3...)" value="1" min="1" />
+          <input type="text" class="inp" id="admMangaChTitle" placeholder="Chapter नाम (वैकल्पिक)" />
+        </div>
+
+        <hr style="border-color:var(--border); margin:12px 0;" />
+        <div style="font-size:13px; font-weight:900; color:var(--primary);">🖼️ एक बार में खाली 1 फोटो (Photo Editor &amp; 👂 Voice Pins)</div>
+        <div style="font-size:11px; color:var(--muted); margin-top:3px;">एक बार में सिर्फ़ 1 पेज/फ़ोटो पर काम करें। नीचे फ़ोटो पर जहाँ चाहें टैप करके 👂 पिन लगाएं और हर पिन में अलग-अलग आवाज़ डालें।</div>
+
+        <div style="display:flex; gap:6px; align-items:center; margin-top:8px;">
+          <select class="inp" style="margin-top:0; flex:1;" id="admMangaPageSelect" onchange="onSelectMangaPageForEdit()">
+            <option value="-1">-- 1 फ़ोटो चुनें या नई जोड़ें --</option>
+          </select>
+          <button type="button" class="p-pill" onclick="addSingleMangaPageAdmin()">+ 1 फ़ोटो जोड़ें</button>
+          <button type="button" class="p-pill" style="color:#ff5252;" onclick="deleteCurrentMangaPageAdmin()">🗑️</button>
+        </div>
+
+        <input type="text" class="inp" id="admMangaPageImgUrl" placeholder="इस 1 फ़ोटो का इमेज URL (या नीचे गैलरी से फ़ोटो चुनें)" oninput="syncCurrentSinglePageImage()" />
+        <input type="file" class="inp" accept="image/jpeg,image/png,image/webp" onchange="uploadSingleMangaPageFile(event)" />
+
+        <!-- Single Photo Interactive 👂 Pin Stage -->
+        <div class="adm-pin-stage" id="admMangaPinStage" onclick="placeEarPinOnSinglePhoto(event)">
+          <img id="admMangaPinPreviewImg" src="data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='340' viewBox='0 0 600 340'%3E%3Crect width='600' height='340' fill='%2311141d'/%3E%3Ctext x='50%25' y='46%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffc107' font-family='sans-serif' font-size='22' font-weight='bold'%3E%E0%A4%8F%E0%A4%95 %E0%A4%AB%E0%A4%BC%E0%A5%8B%E0%A4%9F%E0%A5%8B %E0%A4%9A%E0%A5%81%E0%A4%A8%E0%A5%87%E0%A4%82 %E0%A4%94%E0%A4%B0 %F0%9F%91%82 %E0%A4%AA%E0%A4%BF%E0%A4%A8 %E0%A4%B2%E0%A4%97%E0%A4%BE%E0%A4%8F%E0%A4%82%3C/text%3E%3Ctext x='50%25' y='57%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='15'%3E%E0%A4%9F%E0%A5%88%E0%A4%AA %E0%A4%95%E0%A4%B0%E0%A4%95%E0%A5%87 %E0%A4%95%E0%A4%B9%E0%A5%80%A4%A8 %E0%A4%AD%E0%A5%80 %E0%A4%86%E0%A4%B5%E0%A4%BE%E0%A4%9C%E0%A4%BC %E0%A4%95%E0%A4%BE %E0%A4%AA%E0%A4%BF%E0%A4%A8 %E0%A4%B0%E0%A4%96%E0%A5%87%E0%A4%82%3C/text%3E%3C/svg%3E" alt="Single Manga Page" />
+          <div id="admMangaPinMarkersLayer"></div>
+        </div>
+
+        <!-- Selected 👂 Voice Pin Editor (Multiple 👂 pins per photo, each with its own MP4 URL voice, Listen & Delete) -->
+        <div id="admEarPinEditorBox" style="background:var(--surface-2); border:1px solid var(--gold); border-radius:10px; padding:10px; margin-top:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+            <div style="font-size:12px; font-weight:900; color:var(--gold);" id="admActivePinHeading">👂 आवाज़ पिन (फ़ोटो पर टैप करके 👂 लगाएं)</div>
+            <div style="display:flex; gap:5px; flex-wrap:wrap;">
+              <button type="button" class="p-pill" style="border-color:var(--green); color:var(--green);" onclick="prepareNextEarPinOnPhoto()">+ नया 👂 पिन</button>
+              <button type="button" class="p-pill" style="border-color:#ff5252; color:#ff5252;" onclick="deleteSelectedEarPin()">🗑️ 👂 Delete</button>
+            </div>
+          </div>
+          <div style="margin-top:8px;">
+            <input type="text" class="inp" style="margin-top:0;" id="admPinSpeaker" placeholder="इस 👂 आवाज़ का नाम (जैसे: पात्र 1 / Voice 1)" oninput="updateSelectedPinFields()" />
+          </div>
+          <div style="display:flex; gap:6px; align-items:center; margin-top:8px;">
+            <input type="text" class="inp" style="margin-top:0; flex:1;" id="admPinAudioUrl" placeholder="इस 👂 के लिए MP4 आवाज़ URL डालें (.mp4)..." oninput="updateSelectedPinFields()" />
+            <button type="button" class="btn-orange" style="white-space:nowrap;" onclick="testPlaySelectedEarPin()">🔊 आवाज़ सुनें</button>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+            <button type="button" class="btn-dark" onclick="saveAndAddNextEarPin()">✓ MP4 आवाज़ सेव → अगला 👂 डालें</button>
+            <button type="button" class="p-pill" id="admRecordVoiceBtn" onclick="toggleAdminVoiceRecord()">🎤 रिकॉर्ड करें</button>
+          </div>
+          <div id="admPagePinsChipList" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;"></div>
+        </div>
+
+        <button class="btn-orange" style="width:100%; margin-top:12px; justify-content:center; padding:12px;" onclick="publishMangaChapterAdmin()">🚀 Chapter + 👂 आवाज़ पब्लिश / अपडेट करें</button>
+
+        <hr style="border-color:var(--border); margin:14px 0;" />
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div style="font-size:13px; font-weight:800;">📚 अपलोड की गई मांगा सीरीज़</div>
+          <button type="button" class="p-pill" onclick="clearMangaAdminSearch()">साफ़ करें</button>
+        </div>
+        <input type="text" class="inp" id="mangaAdminSearchInp" placeholder="🔍 Manga Admin Search: मांगा या Chapter खोजें..." oninput="renderMangaAdminList()" onkeyup="renderMangaAdminList()" />
+        <div id="mangaAdminSeriesList" style="margin-top:8px;"></div>
+      </div>
+
     </div>
+  </div>
+
+
+  <!-- टैब 5: मांगा रीडर (Profile के बगल में) -->
+  <div id="tabManga" class="tab-page">
+    <div class="sec-head">
+      <div class="sec-title">📖 MANGA 99 मांगा रीडर</div>
+      <span style="font-size:11px; color:var(--gold); font-weight:800;">👂 वॉइस पिन सपोर्ट</span>
+    </div>
+    <div style="padding:0 14px 10px;">
+      <input type="text" class="search-inp" id="mangaSearchInp" placeholder="🔍 मांगा नाम या जॉनर खोजें..." oninput="renderMangaLibrary()" />
+    </div>
+    <div class="manga-card-grid" id="mangaLibraryGrid"></div>
+  </div>
+
+  <!-- मांगा चैप्टर रीडर स्क्रीन -->
+  <div id="mangaReaderModal">
+    <div class="mr-topbar">
+      <button class="p-pill" onclick="closeMangaReader()">← वापस</button>
+      <div style="min-width:0; flex:1; text-align:center;">
+        <div id="mrTitle" style="font-size:13px; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Manga Title</div>
+        <div id="mrChapterLabel" style="font-size:11px; color:var(--primary); font-weight:800;">Chapter 1</div>
+      </div>
+      <button class="p-pill" id="mrToggleEarsBtn" onclick="toggleReaderEars()">👂 ON</button>
+    </div>
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:#0d0f15; border-bottom:1px solid var(--border); gap:8px;">
+      <button class="p-pill" id="mrPrevChBtn" onclick="changeMangaChapter(-1)">← पिछला Chapter</button>
+      <select id="mrChapterSelect" class="p-pill" onchange="selectMangaChapterByIdx(this.value)"></select>
+      <button class="p-pill" id="mrNextChBtn" onclick="changeMangaChapter(1)">अगला Chapter →</button>
+    </div>
+    <div class="mr-pages-wrap" id="mrPagesContainer"></div>
+    <audio id="mangaVoiceAudio" preload="none" onended="onMangaVoiceEnded()" onerror="onMangaVoiceEnded()"></audio>
   </div>
 
   <!-- वीडियो प्लेयर स्क्रीन -->
@@ -905,6 +1089,7 @@
     <button class="nav-btn" id="navSearch" onclick="openTab('tabSearch', this)"><span class="ico">🔍</span>सर्च</button>
     <button class="nav-btn" id="navHistory" onclick="openTab('tabHistory', this)"><span class="ico">🕒</span>हिस्ट्री</button>
     <button class="nav-btn" id="navProfile" onclick="openTab('tabProfile', this)"><span class="ico">👤</span>प्रोफाइल</button>
+    <button class="nav-btn" id="navManga" onclick="openTab('tabManga', this)"><span class="ico">📖</span>मांगा</button>
   </nav>
 
   <div id="toast"></div>
@@ -3702,6 +3887,729 @@
     await saveCloudData();
     renderEverything();
   };
+
+
+  /* --- MANGA READER & VOICE PIN ENGINE --- */
+  let mangaDraft = {
+    id: '',
+    title: '',
+    genre: 'एक्शन',
+    status: 'Ongoing',
+    cover: '',
+    chapters: []
+  };
+  let activeMangaChIdx = 0;
+  let activeMangaPageIdx = -1;
+  let selectedEarPinIdx = -1;
+  let readerMangaObj = null;
+  let readerChIdx = 0;
+  let readerEarsEnabled = true;
+  let activePlayingEarEl = null;
+  let mediaRecorderRef = null;
+  let recordedAudioChunks = [];
+
+  // Default curated audio/mp4 link option available if admin clicks quick fill or leaves custom URL
+  const DEFAULT_MANGA_VOICE_SAMPLE = "https://t.me/Manga99_Abhay_Bot";
+
+  function normalizeMangaList(rawManga) {
+    const arr = Array.isArray(rawManga) ? rawManga : (rawManga ? Object.values(rawManga) : []);
+    return arr.filter(Boolean).map((m, mIdx) => {
+      const chsRaw = Array.isArray(m.chapters) ? m.chapters : (m.chapters ? Object.values(m.chapters) : []);
+      const chapters = chsRaw.filter(Boolean).map((ch, cIdx) => {
+        const pgsRaw = Array.isArray(ch.pages) ? ch.pages : (ch.pages ? Object.values(ch.pages) : []);
+        const pages = pgsRaw.filter(Boolean).map((pg, pIdx) => {
+          const pinsRaw = Array.isArray(pg.voicePins) ? pg.voicePins : (pg.voicePins ? Object.values(pg.voicePins) : []);
+          const voicePins = pinsRaw.filter(Boolean).map((pn, pnIdx) => ({
+            id: pn.id || ('pin_' + mIdx + '_' + cIdx + '_' + pIdx + '_' + pnIdx),
+            x: Math.max(4, Math.min(96, Number(pn.x ?? 50))),
+            y: Math.max(4, Math.min(96, Number(pn.y ?? 50))),
+            speaker: String(pn.speaker || 'आवाज़ ' + (pnIdx + 1)),
+            audioUrl: String(pn.audioUrl || '')
+          }));
+          return {
+            id: pg.id || ('pg_' + mIdx + '_' + cIdx + '_' + pIdx),
+            imageUrl: String(pg.imageUrl || ''),
+            voicePins
+          };
+        });
+        return {
+          id: ch.id || ('ch_' + mIdx + '_' + cIdx),
+          num: Number(ch.num || (cIdx + 1)),
+          title: String(ch.title || ''),
+          pages
+        };
+      });
+      chapters.sort((a, b) => Number(a.num) - Number(b.num));
+      return {
+        id: m.id || ('mng_' + mIdx),
+        title: String(m.title || 'Manga'),
+        genre: String(m.genre || 'एक्शन'),
+        status: String(m.status || 'Ongoing'),
+        cover: String(m.cover || ''),
+        chapters
+      };
+    });
+  }
+
+  const origNormalizeFirebaseData = normalizeFirebaseData;
+  normalizeFirebaseData = function(raw) {
+    origNormalizeFirebaseData(raw);
+    cloudState.mangaList = normalizeMangaList(raw && raw.mangaList);
+  };
+
+  const origSaveCloudData = saveCloudData;
+  saveCloudData = async function() {
+    if (!Array.isArray(cloudState.mangaList)) cloudState.mangaList = [];
+    const res = await origSaveCloudData();
+    try {
+      const mangaMap = {};
+      cloudState.mangaList.forEach((m, idx) => {
+        if (m && m.id) mangaMap[m.id] = { ...m, _order: idx };
+      });
+      await update(fbRootRef, { mangaList: mangaMap });
+    } catch (e) {}
+    return res;
+  };
+
+  function renderMangaLibrary() {
+    const grid = document.getElementById('mangaLibraryGrid');
+    if (!grid) return;
+    const q = (document.getElementById('mangaSearchInp')?.value || '').trim().toLowerCase();
+    const list = (cloudState.mangaList || []).filter(m =>
+      !q || (m.title || '').toLowerCase().includes(q) || (m.genre || '').toLowerCase().includes(q)
+    );
+    const fallbackCover = "data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='48%25' dominant-baseline='middle' text-anchor='middle' fill='%2338bdf8' font-family='sans-serif' font-size='38' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='57%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='18'%3EManga Reader%3C/text%3E%3C/svg%3E";
+    grid.innerHTML = list.length ? list.map(m => {
+      const cov = safeMediaUrl(m.cover, 'image') || fallbackCover;
+      const chCount = (m.chapters || []).length;
+      return `
+        <div class="manga-book-card" onclick="openMangaReader(${jsArg(m.id)})">
+          <div class="manga-book-cover">
+            <span class="badge-tl ${m.status === 'Ongoing' ? 'ongoing' : ''}">${escapeHtml(m.status || 'Ongoing')}</span>
+            <img src="${escapeHtml(cov)}" loading="lazy" decoding="async" alt="${escapeHtml(m.title)}" onerror="if(this.dataset.fb)return;this.dataset.fb=1;this.src='${fallbackCover}';" />
+          </div>
+          <div class="manga-book-body">
+            <div class="manga-book-title">${escapeHtml(m.title)}</div>
+            <div class="manga-book-meta">${escapeHtml(m.genre || 'एक्शन')} • ${chCount} Chapters</div>
+          </div>
+        </div>`;
+    }).join('') : `<div style="grid-column:1/-1; text-align:center; color:var(--muted); font-size:12px; padding:20px;">अभी कोई मांगा उपलब्ध नहीं है। प्रोफाइल → एडमिन पैनल से मांगा जोड़ें।</div>`;
+  }
+
+  window.openMangaReader = (mangaId) => {
+    const m = (cloudState.mangaList || []).find(x => x.id === mangaId);
+    if (!m || !m.chapters || !m.chapters.length) return;
+    playUiSound('play');
+    readerMangaObj = m;
+    readerChIdx = 0;
+    history.pushState({ m99Page: 'mangaReader' }, '');
+    document.getElementById('mangaReaderModal').style.display = 'flex';
+    renderMangaReaderChapter();
+  };
+
+  window.closeMangaReader = () => {
+    stopMangaVoice();
+    playUiSound('back');
+    document.getElementById('mangaReaderModal').style.display = 'none';
+  };
+
+  window.toggleReaderEars = () => {
+    readerEarsEnabled = !readerEarsEnabled;
+    if (!readerEarsEnabled) stopMangaVoice();
+    const btn = document.getElementById('mrToggleEarsBtn');
+    if (btn) btn.textContent = readerEarsEnabled ? '👂 ON' : '👂 OFF';
+    renderMangaReaderChapter();
+  };
+
+  window.changeMangaChapter = (delta) => {
+    if (!readerMangaObj) return;
+    const next = readerChIdx + delta;
+    if (next >= 0 && next < readerMangaObj.chapters.length) {
+      stopMangaVoice();
+      readerChIdx = next;
+      renderMangaReaderChapter();
+    }
+  };
+
+  window.selectMangaChapterByIdx = (val) => {
+    const idx = parseInt(val, 10);
+    if (!readerMangaObj || Number.isNaN(idx) || idx < 0 || idx >= readerMangaObj.chapters.length) return;
+    stopMangaVoice();
+    readerChIdx = idx;
+    renderMangaReaderChapter();
+  };
+
+  function renderMangaReaderChapter() {
+    if (!readerMangaObj) return;
+    const chs = readerMangaObj.chapters || [];
+    const ch = chs[readerChIdx] || chs[0];
+    document.getElementById('mrTitle').textContent = readerMangaObj.title;
+    document.getElementById('mrChapterLabel').textContent = `Chapter ${ch ? ch.num : 1}${ch && ch.title ? ' • ' + ch.title : ''}`;
+    document.getElementById('mrPrevChBtn').disabled = readerChIdx <= 0;
+    document.getElementById('mrNextChBtn').disabled = readerChIdx >= chs.length - 1;
+
+    const sel = document.getElementById('mrChapterSelect');
+    if (sel) {
+      sel.innerHTML = chs.map((c, idx) => `<option value="${idx}" ${idx === readerChIdx ? 'selected' : ''}>Chapter ${escapeHtml(c.num)}</option>`).join('');
+    }
+
+    const container = document.getElementById('mrPagesContainer');
+    const pages = ch?.pages || [];
+    const fallbackPage = "data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='800' viewBox='0 0 600 800'%3E%3Crect width='600' height='800' fill='%2312151e'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='24'%3EPage Image%3C/text%3E%3C/svg%3E";
+    container.innerHTML = pages.length ? pages.map((pg, pIdx) => {
+      const imgSrc = safeMediaUrl(pg.imageUrl, 'image') || fallbackPage;
+      const pinsHtml = readerEarsEnabled ? (pg.voicePins || []).map((pn, pnIdx) => {
+        const safeAud = safeMediaUrl(pn.audioUrl, 'video');
+        return `<button type="button" class="ear-voice-btn" id="earBtn_${pIdx}_${pnIdx}" style="left:${pn.x}%; top:${pn.y}%;" title="${escapeHtml(pn.speaker || 'आवाज़')}" onclick="event.stopPropagation(); playEarVoice(${jsArg(safeAud)}, this)">👂</button>`;
+      }).join('') : '';
+      return `<div class="mr-page-box"><img src="${escapeHtml(imgSrc)}" loading="lazy" decoding="async" alt="Page ${pIdx + 1}" />${pinsHtml}</div>`;
+    }).join('') : `<div style="text-align:center; color:var(--muted); padding:24px;">इस Chapter में अभी कोई पेज नहीं है।</div>`;
+  }
+
+  function stopMangaVoice() {
+    const aud = document.getElementById('mangaVoiceAudio');
+    if (aud) {
+      try { aud.pause(); aud.removeAttribute('src'); aud.load(); } catch (e) {}
+    }
+    if (activePlayingEarEl) {
+      activePlayingEarEl.classList.remove('playing');
+      activePlayingEarEl = null;
+    }
+  }
+
+  window.onMangaVoiceEnded = () => {
+    if (activePlayingEarEl) {
+      activePlayingEarEl.classList.remove('playing');
+      activePlayingEarEl = null;
+    }
+  };
+
+  function playFallbackToneBeep() {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime;
+      [587.33, 880.00].forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+        g.gain.setValueAtTime(0.08, now + idx * 0.14);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.14 + 0.25);
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(now + idx * 0.14);
+        osc.stop(now + idx * 0.14 + 0.26);
+      });
+    } catch (e) {}
+  }
+
+  window.playEarVoice = (audioUrl, btnEl) => {
+    if (activePlayingEarEl && activePlayingEarEl === btnEl) {
+      stopMangaVoice();
+      return;
+    }
+    stopMangaVoice();
+    if (!audioUrl) {
+      playFallbackToneBeep();
+      return;
+    }
+    if (audioUrl.startsWith('tts:') && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(audioUrl.slice(4));
+        utter.lang = 'hi-IN';
+        activePlayingEarEl = btnEl || null;
+        if (btnEl) btnEl.classList.add('playing');
+        utter.onend = () => onMangaVoiceEnded();
+        utter.onerror = () => { playFallbackToneBeep(); onMangaVoiceEnded(); };
+        window.speechSynthesis.speak(utter);
+        return;
+      } catch (e) {}
+    }
+    const aud = document.getElementById('mangaVoiceAudio');
+    if (!aud) return;
+    activePlayingEarEl = btnEl || null;
+    if (btnEl) btnEl.classList.add('playing');
+    aud.muted = false;
+    aud.volume = 1.0;
+    aud.src = audioUrl;
+    aud.load();
+    const p = aud.play();
+    if (p && typeof p.then === 'function') {
+      p.catch(() => {
+        playFallbackToneBeep();
+        onMangaVoiceEnded();
+      });
+    }
+  };
+
+  /* --- MANGA ADMIN PANEL FUNCTIONS --- */
+  window.resetMangaAdminForm = () => {
+    playUiSound('nav');
+    mangaDraft = {
+      id: '',
+      title: '',
+      genre: 'एक्शन',
+      status: 'Ongoing',
+      cover: '',
+      chapters: [{ id: 'ch_' + Date.now(), num: 1, title: '', pages: [] }]
+    };
+    activeMangaChIdx = 0;
+    activeMangaPageIdx = -1;
+    selectedEarPinIdx = -1;
+    document.getElementById('editMangaIdx').value = '-1';
+    document.getElementById('admMangaTitle').value = '';
+    document.getElementById('admMangaGenre').value = 'एक्शन';
+    document.getElementById('admMangaStatus').value = 'Ongoing';
+    document.getElementById('admMangaCover').value = '';
+    syncMangaChapterAndPageUI();
+  };
+
+  window.editMangaSeriesAdmin = (mIdx) => {
+    playUiSound('nav');
+    const srcManga = cloudState.mangaList[mIdx];
+    if (!srcManga) return;
+    mangaDraft = JSON.parse(JSON.stringify(srcManga));
+    if (!Array.isArray(mangaDraft.chapters) || !mangaDraft.chapters.length) {
+      mangaDraft.chapters = [{ id: 'ch_' + Date.now(), num: 1, title: '', pages: [] }];
+    }
+    activeMangaChIdx = 0;
+    activeMangaPageIdx = mangaDraft.chapters[0].pages.length ? 0 : -1;
+    selectedEarPinIdx = -1;
+    document.getElementById('editMangaIdx').value = String(mIdx);
+    document.getElementById('admMangaTitle').value = mangaDraft.title || '';
+    document.getElementById('admMangaGenre').value = mangaDraft.genre || 'एक्शन';
+    document.getElementById('admMangaStatus').value = mangaDraft.status || 'Ongoing';
+    document.getElementById('admMangaCover').value = mangaDraft.cover || '';
+    syncMangaChapterAndPageUI();
+    document.getElementById('mangaAdminCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  window.addNewMangaChapterAdmin = () => {
+    playUiSound('like');
+    const nextNum = (mangaDraft.chapters || []).reduce((mx, c) => Math.max(mx, Number(c.num || 0)), 0) + 1;
+    mangaDraft.chapters.push({
+      id: 'ch_' + Date.now(),
+      num: nextNum,
+      title: '',
+      pages: []
+    });
+    activeMangaChIdx = mangaDraft.chapters.length - 1;
+    activeMangaPageIdx = -1;
+    selectedEarPinIdx = -1;
+    syncMangaChapterAndPageUI();
+  };
+
+  window.onSelectMangaChapterForEdit = () => {
+    const idx = parseInt(document.getElementById('admMangaChapterSelect').value, 10);
+    if (Number.isNaN(idx) || idx < 0 || !mangaDraft.chapters[idx]) return;
+    activeMangaChIdx = idx;
+    activeMangaPageIdx = mangaDraft.chapters[idx].pages.length ? 0 : -1;
+    selectedEarPinIdx = -1;
+    syncMangaChapterAndPageUI();
+  };
+
+  window.addSingleMangaPageAdmin = () => {
+    playUiSound('like');
+    const ch = mangaDraft.chapters[activeMangaChIdx];
+    if (!ch) return;
+    ch.pages.push({
+      id: 'pg_' + Date.now(),
+      imageUrl: '',
+      voicePins: []
+    });
+    activeMangaPageIdx = ch.pages.length - 1;
+    selectedEarPinIdx = -1;
+    document.getElementById('admMangaPageImgUrl').value = '';
+    syncMangaChapterAndPageUI();
+  };
+
+  window.deleteCurrentMangaPageAdmin = () => {
+    const ch = mangaDraft.chapters[activeMangaChIdx];
+    if (!ch || activeMangaPageIdx < 0 || !ch.pages[activeMangaPageIdx]) return;
+    playUiSound('back');
+    ch.pages.splice(activeMangaPageIdx, 1);
+    activeMangaPageIdx = ch.pages.length ? Math.min(activeMangaPageIdx, ch.pages.length - 1) : -1;
+    selectedEarPinIdx = -1;
+    syncMangaChapterAndPageUI();
+  };
+
+  window.onSelectMangaPageForEdit = () => {
+    const pIdx = parseInt(document.getElementById('admMangaPageSelect').value, 10);
+    activeMangaPageIdx = Number.isNaN(pIdx) ? -1 : pIdx;
+    selectedEarPinIdx = -1;
+    syncMangaChapterAndPageUI();
+  };
+
+  window.syncCurrentSinglePageImage = () => {
+    const ch = mangaDraft.chapters[activeMangaChIdx];
+    if (!ch) return;
+    if (activeMangaPageIdx < 0) {
+      ch.pages.push({ id: 'pg_' + Date.now(), imageUrl: '', voicePins: [] });
+      activeMangaPageIdx = 0;
+    }
+    ch.pages[activeMangaPageIdx].imageUrl = (document.getElementById('admMangaPageImgUrl').value || '').trim();
+    updateSinglePhotoPreviewAndPins();
+  };
+
+  window.uploadMangaCoverFile = (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      if (ev.target && ev.target.result) {
+        document.getElementById('admMangaCover').value = ev.target.result;
+      }
+      e.target.value = '';
+    };
+    reader.readAsDataURL(f);
+  };
+
+  window.uploadSingleMangaPageFile = (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      if (ev.target && ev.target.result) {
+        document.getElementById('admMangaPageImgUrl').value = ev.target.result;
+        syncCurrentSinglePageImage();
+        syncMangaChapterAndPageUI();
+      }
+      e.target.value = '';
+    };
+    reader.readAsDataURL(f);
+  };
+
+  window.placeEarPinOnSinglePhoto = (e) => {
+    if (e.target.classList.contains('adm-pin-marker')) return;
+    const stage = document.getElementById('admMangaPinStage');
+    if (!stage) return;
+    const ch = mangaDraft.chapters[activeMangaChIdx];
+    if (!ch) return;
+    if (activeMangaPageIdx < 0) {
+      const urlVal = (document.getElementById('admMangaPageImgUrl').value || '').trim();
+      ch.pages.push({ id: 'pg_' + Date.now(), imageUrl: urlVal, voicePins: [] });
+      activeMangaPageIdx = ch.pages.length - 1;
+    }
+    const rect = stage.getBoundingClientRect();
+    const xPct = Math.max(5, Math.min(95, Math.round(((e.clientX - rect.left) / rect.width) * 100)));
+    const yPct = Math.max(5, Math.min(95, Math.round(((e.clientY - rect.top) / rect.height) * 100)));
+    const pg = ch.pages[activeMangaPageIdx];
+    const nextPinNum = (pg.voicePins || []).length + 1;
+    pg.voicePins.push({
+      id: 'pin_' + Date.now() + '_' + nextPinNum,
+      x: xPct,
+      y: yPct,
+      speaker: '👂 आवाज़ ' + nextPinNum,
+      audioUrl: ''
+    });
+    selectedEarPinIdx = pg.voicePins.length - 1;
+    playUiSound('like');
+    updateSinglePhotoPreviewAndPins();
+    loadSelectedPinIntoEditor();
+    const auEl = document.getElementById('admPinAudioUrl'); if (auEl) auEl.focus();
+  };
+
+  window.selectEarPinAdmin = (pinIdx, ev) => {
+    if (ev) ev.stopPropagation();
+    selectedEarPinIdx = pinIdx;
+    playUiSound('nav');
+    updateSinglePhotoPreviewAndPins();
+    loadSelectedPinIntoEditor();
+    const auEl = document.getElementById('admPinAudioUrl'); if (auEl) auEl.focus();
+  };
+
+  window.updateSelectedPinFields = () => {
+    const ch = mangaDraft.chapters[activeMangaChIdx];
+    const pg = ch?.pages?.[activeMangaPageIdx];
+    if (!pg || selectedEarPinIdx < 0 || !pg.voicePins[selectedEarPinIdx]) return;
+    pg.voicePins[selectedEarPinIdx].speaker = (document.getElementById('admPinSpeaker').value || '').trim();
+    pg.voicePins[selectedEarPinIdx].audioUrl = (document.getElementById('admPinAudioUrl').value || '').trim();
+  };
+
+  window.prepareNextEarPinOnPhoto = () => {
+    const ch = mangaDraft.chapters[activeMangaChIdx];
+    if (!ch) return;
+    if (activeMangaPageIdx < 0) {
+      const urlVal = (document.getElementById('admMangaPageImgUrl').value || '').trim();
+      ch.pages.push({ id: 'pg_' + Date.now(), imageUrl: urlVal, voicePins: [] });
+      activeMangaPageIdx = ch.pages.length - 1;
+    }
+    const pg = ch.pages[activeMangaPageIdx];
+    const idx = (pg.voicePins || []).length;
+    const offset = ((idx * 14) % 56) + 18;
+    pg.voicePins.push({
+      id: 'pin_' + Date.now() + '_' + (idx + 1),
+      x: offset,
+      y: offset,
+      speaker: '👂 आवाज़ ' + (idx + 1),
+      audioUrl: ''
+    });
+    selectedEarPinIdx = pg.voicePins.length - 1;
+    playUiSound('like');
+    updateSinglePhotoPreviewAndPins();
+    loadSelectedPinIntoEditor();
+  };
+
+  window.saveAndAddNextEarPin = () => {
+    updateSelectedPinFields();
+    prepareNextEarPinOnPhoto();
+  };
+
+  window.deleteSelectedEarPin = () => {
+    const ch = mangaDraft.chapters[activeMangaChIdx];
+    const pg = ch?.pages?.[activeMangaPageIdx];
+    if (!pg || selectedEarPinIdx < 0 || !pg.voicePins[selectedEarPinIdx]) return;
+    playUiSound('back');
+    pg.voicePins.splice(selectedEarPinIdx, 1);
+    selectedEarPinIdx = pg.voicePins.length ? Math.min(selectedEarPinIdx, pg.voicePins.length - 1) : -1;
+    updateSinglePhotoPreviewAndPins();
+    loadSelectedPinIntoEditor();
+  };
+
+  window.testPlaySelectedEarPin = () => {
+    updateSelectedPinFields();
+    const ch = mangaDraft.chapters[activeMangaChIdx];
+    const pg = ch?.pages?.[activeMangaPageIdx];
+    const pn = pg?.voicePins?.[selectedEarPinIdx];
+    const directInpUrl = (document.getElementById('admPinAudioUrl')?.value || '').trim();
+    const targetUrl = (pn && pn.audioUrl) ? pn.audioUrl : directInpUrl;
+    if (!targetUrl) return;
+    playEarVoice(targetUrl, null);
+  };
+
+  window.toggleAdminVoiceRecord = async () => {
+    const btn = document.getElementById('admRecordVoiceBtn');
+    if (mediaRecorderRef && mediaRecorderRef.state === 'recording') {
+      mediaRecorderRef.stop();
+      if (btn) btn.textContent = '🎤 आवाज़ रिकॉर्ड करें';
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recordedAudioChunks = [];
+      mediaRecorderRef = new MediaRecorder(stream);
+      mediaRecorderRef.ondataavailable = ev => {
+        if (ev.data && ev.data.size > 0) recordedAudioChunks.push(ev.data);
+      };
+      mediaRecorderRef.onstop = () => {
+        stream.getTracks().forEach(tr => tr.stop());
+        const blob = new Blob(recordedAudioChunks, { type: 'audio/webm' });
+        const reader = new FileReader();
+        reader.onload = rEv => {
+          if (rEv.target && rEv.target.result) {
+            const inp = document.getElementById('admPinAudioUrl');
+            if (inp) { inp.value = rEv.target.result; updateSelectedPinFields(); }
+          }
+        };
+        reader.readAsDataURL(blob);
+      };
+      mediaRecorderRef.start();
+      if (btn) btn.textContent = '⏹ रिकॉर्डिंग रोकें';
+    } catch (e) {}
+  };
+
+  function loadSelectedPinIntoEditor() {
+    const ch = mangaDraft.chapters[activeMangaChIdx];
+    const pg = ch?.pages?.[activeMangaPageIdx];
+    const pn = pg?.voicePins?.[selectedEarPinIdx];
+    const head = document.getElementById('admActivePinHeading');
+    const spInp = document.getElementById('admPinSpeaker');
+    const auInp = document.getElementById('admPinAudioUrl');
+    const chipsBox = document.getElementById('admPagePinsChipList');
+
+    if (chipsBox) {
+      const pins = pg?.voicePins || [];
+      chipsBox.innerHTML = pins.map((p, idx) =>
+        `<button type="button" class="p-pill ${idx === selectedEarPinIdx ? 'active' : ''}" onclick="selectEarPinAdmin(${idx}, event)">👂 ${idx + 1}: ${escapeHtml(p.speaker || 'आवाज़')}</button>`
+      ).join('');
+    }
+    if (!pn) {
+      if (head) head.textContent = '👂 आवाज़ पिन (फ़ोटो पर टैप करके पिन बनाएं)';
+      if (spInp) spInp.value = '';
+      if (auInp) auInp.value = '';
+      return;
+    }
+    if (head) head.textContent = `👂 पिन #${selectedEarPinIdx + 1} (${pn.x}%, ${pn.y}%) — एडिट करें`;
+    if (spInp) spInp.value = pn.speaker || '';
+    if (auInp) auInp.value = pn.audioUrl || '';
+  }
+
+  function updateSinglePhotoPreviewAndPins() {
+    const ch = mangaDraft.chapters[activeMangaChIdx];
+    const pg = ch?.pages?.[activeMangaPageIdx];
+    const imgEl = document.getElementById('admMangaPinPreviewImg');
+    const markersLayer = document.getElementById('admMangaPinMarkersLayer');
+    const emptyPhotoSvg = "data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='340' viewBox='0 0 600 340'%3E%3Crect width='600' height='340' fill='%2311141d'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffc107' font-family='sans-serif' font-size='20' font-weight='bold'%3E%E0%A4%AB%E0%A5%8B%E0%A4%9F%E0%A5%8B %E0%A4%95%E0%A4%BE URL %E0%A4%AF%E0%A4%BE %E0%A4%AB%E0%A4%BC%E0%A4%BE%E0%A4%87%E0%A4%B2 %E0%A4%A1%E0%A4%BE%E0%A4%B2%E0%A5%87%E0%A4%82%3C/text%3E%3C/svg%3E";
+    if (imgEl) {
+      const safeImg = safeMediaUrl(pg?.imageUrl, 'image');
+      imgEl.src = safeImg || emptyPhotoSvg;
+    }
+    if (markersLayer) {
+      const pins = pg?.voicePins || [];
+      markersLayer.innerHTML = pins.map((pn, idx) =>
+        `<button type="button" class="adm-pin-marker ${idx === selectedEarPinIdx ? 'selected' : ''}" style="left:${pn.x}%; top:${pn.y}%;" onclick="selectEarPinAdmin(${idx}, event)">👂</button>`
+      ).join('');
+    }
+  }
+
+  function syncMangaChapterAndPageUI() {
+    if (!Array.isArray(mangaDraft.chapters) || !mangaDraft.chapters.length) {
+      mangaDraft.chapters = [{ id: 'ch_' + Date.now(), num: 1, title: '', pages: [] }];
+    }
+    if (activeMangaChIdx >= mangaDraft.chapters.length) activeMangaChIdx = 0;
+    const ch = mangaDraft.chapters[activeMangaChIdx];
+    const chSel = document.getElementById('admMangaChapterSelect');
+    if (chSel) {
+      chSel.innerHTML = mangaDraft.chapters.map((c, idx) =>
+        `<option value="${idx}" ${idx === activeMangaChIdx ? 'selected' : ''}>Chapter ${escapeHtml(c.num)} (${(c.pages || []).length} फ़ोटो)</option>`
+      ).join('');
+    }
+    const chNumEl = document.getElementById('admMangaChNum');
+    const chTitleEl = document.getElementById('admMangaChTitle');
+    if (chNumEl) chNumEl.value = ch.num || (activeMangaChIdx + 1);
+    if (chTitleEl) chTitleEl.value = ch.title || '';
+
+    const pages = ch.pages || [];
+    if (activeMangaPageIdx >= pages.length) activeMangaPageIdx = pages.length ? 0 : -1;
+    const pgSel = document.getElementById('admMangaPageSelect');
+    if (pgSel) {
+      pgSel.innerHTML = `<option value="-1">-- 1 फ़ोटो चुनें (${pages.length} कुल) --</option>` +
+        pages.map((p, idx) => `<option value="${idx}" ${idx === activeMangaPageIdx ? 'selected' : ''}>फ़ोटो #${idx + 1} (${(p.voicePins || []).length} 👂 आवाज़)</option>`).join('');
+    }
+    const pgUrlEl = document.getElementById('admMangaPageImgUrl');
+    if (pgUrlEl) {
+      pgUrlEl.value = (activeMangaPageIdx >= 0 && pages[activeMangaPageIdx]) ? (pages[activeMangaPageIdx].imageUrl || '') : '';
+    }
+    updateSinglePhotoPreviewAndPins();
+    loadSelectedPinIntoEditor();
+  }
+
+  window.saveMangaSeriesAdmin = async () => {
+    const title = (document.getElementById('admMangaTitle').value || '').trim();
+    if (!title) return;
+    playUiSound('play');
+    mangaDraft.title = title;
+    mangaDraft.genre = (document.getElementById('admMangaGenre').value || 'एक्शन').trim();
+    mangaDraft.status = document.getElementById('admMangaStatus').value || 'Ongoing';
+    mangaDraft.cover = (document.getElementById('admMangaCover').value || '').trim();
+    if (!mangaDraft.id) mangaDraft.id = 'mng_' + Date.now();
+    if (!Array.isArray(cloudState.mangaList)) cloudState.mangaList = [];
+
+    const editIdx = parseInt(document.getElementById('editMangaIdx').value, 10);
+    if (editIdx >= 0 && cloudState.mangaList[editIdx]) {
+      cloudState.mangaList[editIdx] = JSON.parse(JSON.stringify(mangaDraft));
+    } else {
+      const existingByTitle = cloudState.mangaList.findIndex(x => (x.title || '').toLowerCase() === title.toLowerCase());
+      if (existingByTitle >= 0) cloudState.mangaList[existingByTitle] = JSON.parse(JSON.stringify(mangaDraft));
+      else cloudState.mangaList.push(JSON.parse(JSON.stringify(mangaDraft)));
+    }
+    await saveCloudData();
+    renderMangaLibrary();
+    renderMangaAdminList();
+  };
+
+  window.publishMangaChapterAdmin = async () => {
+    const title = (document.getElementById('admMangaTitle').value || '').trim();
+    if (!title) return;
+    playUiSound('play');
+    const ch = mangaDraft.chapters[activeMangaChIdx];
+    if (ch) {
+      ch.num = Number(document.getElementById('admMangaChNum').value || (activeMangaChIdx + 1));
+      ch.title = (document.getElementById('admMangaChTitle').value || '').trim();
+      const urlNow = (document.getElementById('admMangaPageImgUrl').value || '').trim();
+      if (urlNow) {
+        if (activeMangaPageIdx < 0) {
+          ch.pages.push({ id: 'pg_' + Date.now(), imageUrl: urlNow, voicePins: [] });
+          activeMangaPageIdx = ch.pages.length - 1;
+        } else if (ch.pages[activeMangaPageIdx]) {
+          ch.pages[activeMangaPageIdx].imageUrl = urlNow;
+        }
+      }
+      if (activeMangaPageIdx >= 0 && ch.pages[activeMangaPageIdx] && selectedEarPinIdx >= 0) {
+        updateSelectedPinFields();
+      }
+    }
+    mangaDraft.chapters.sort((a, b) => Number(a.num) - Number(b.num));
+    await window.saveMangaSeriesAdmin();
+  };
+
+  window.deleteMangaSeriesAdmin = async (mIdx) => {
+    if (!cloudState.mangaList[mIdx] || !confirm(`'${cloudState.mangaList[mIdx].title}' मांगा हटाएं?`)) return;
+    playUiSound('back');
+    cloudState.mangaList.splice(mIdx, 1);
+    await saveCloudData();
+    renderMangaLibrary();
+    renderMangaAdminList();
+  };
+
+  window.deleteMangaChapterAdmin = async (mIdx, cIdx) => {
+    const m = cloudState.mangaList[mIdx];
+    if (!m?.chapters?.[cIdx] || !confirm('यह Chapter हटाएं?')) return;
+    playUiSound('back');
+    m.chapters.splice(cIdx, 1);
+    await saveCloudData();
+    renderMangaLibrary();
+    renderMangaAdminList();
+  };
+
+  window.clearMangaAdminSearch = () => {
+    const inp = document.getElementById('mangaAdminSearchInp');
+    if (inp) inp.value = '';
+    renderMangaAdminList();
+  };
+
+  function renderMangaAdminList() {
+    const box = document.getElementById('mangaAdminSeriesList');
+    if (!box) return;
+    const q = (document.getElementById('mangaAdminSearchInp')?.value || '').trim().toLowerCase();
+    const list = (cloudState.mangaList || [])
+      .map((m, mIdx) => ({ m, mIdx }))
+      .filter(({ m }) => {
+        if (!q) return true;
+        const tMatch = (m.title || '').toLowerCase().includes(q);
+        const gMatch = (m.genre || '').toLowerCase().includes(q);
+        const cMatch = (m.chapters || []).some(c => `ch${c.num}`.includes(q) || `chapter ${c.num}`.includes(q) || (c.title || '').toLowerCase().includes(q));
+        return tMatch || gMatch || cMatch;
+      });
+
+    box.innerHTML = list.length ? list.map(({ m, mIdx }) => `
+      <div style="background:var(--surface-2); padding:10px; border-radius:10px; margin-top:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+          <div><b>${escapeHtml(m.title)}</b> <span style="font-size:11px; color:var(--muted);">(${(m.chapters || []).length} Chapters)</span></div>
+          <div style="display:flex; gap:5px;">
+            <button type="button" class="p-pill" style="border-color:var(--gold); color:var(--gold);" onclick="editMangaSeriesAdmin(${mIdx})">✏️ मांगा Edit</button>
+            <button type="button" class="p-pill" style="color:#ff5252;" onclick="deleteMangaSeriesAdmin(${mIdx})">🗑️</button>
+          </div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+          ${(m.chapters || []).map((c, cIdx) => `
+            <span style="display:inline-flex; gap:3px;">
+              <button type="button" class="p-pill" onclick="editMangaSeriesAdmin(${mIdx}); activeMangaChIdx=${cIdx}; activeMangaPageIdx=(mangaDraft.chapters[${cIdx}]?.pages?.length?0:-1); syncMangaChapterAndPageUI();">✏️ Ch ${escapeHtml(c.num)} (${(c.pages || []).length} फ़ोटो)</button>
+              <button type="button" class="p-pill" style="color:#ff5252;" onclick="deleteMangaChapterAdmin(${mIdx}, ${cIdx})">🗑️</button>
+            </span>
+          `).join('')}
+        </div>
+      </div>`).join('') : `<div style="font-size:12px; color:var(--muted); padding:8px;">कोई मांगा नहीं मिला।</div>`;
+  }
+
+  // Hook Manga rendering into openTab & renderEverything
+  const origOpenTabFn = window.openTab;
+  window.openTab = function(id, btn, fromPop = false) {
+    origOpenTabFn(id, btn, fromPop);
+    if (id === 'tabManga') renderMangaLibrary();
+    if (id === 'tabProfile' && adminOpen) {
+      syncMangaChapterAndPageUI();
+      renderMangaAdminList();
+    }
+  };
+  setTimeout(() => {
+    renderMangaLibrary();
+    syncMangaChapterAndPageUI();
+    renderMangaAdminList();
+  }, 400);
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {

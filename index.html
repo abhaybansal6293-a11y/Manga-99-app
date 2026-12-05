@@ -428,16 +428,17 @@
 
     /* 24-Hour Ad-Free Pass Banner & Gate */
     .ad-pass-banner {
-      margin: 10px 14px 4px;
-      background: linear-gradient(135deg, rgba(255, 94, 0, 0.22), rgba(255, 193, 7, 0.16));
-      border: 1px solid var(--primary);
-      border-radius: 14px;
-      padding: 12px 14px;
+      margin: 12px 14px 8px;
+      background: linear-gradient(135deg, rgba(255, 94, 0, 0.28), rgba(255, 193, 7, 0.18));
+      border: 2px solid var(--primary);
+      border-radius: 18px;
+      padding: 18px 16px;
       display: none;
+      flex-direction: column;
       align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      box-shadow: 0 8px 22px rgba(255, 94, 0, 0.18);
+      text-align: center;
+      gap: 12px;
+      box-shadow: 0 12px 30px rgba(255, 94, 0, 0.28);
     }
     .ad-pass-banner.visible { display: flex; }
     #adGateOverlay {
@@ -450,16 +451,21 @@
       box-shadow: 0 18px 45px rgba(0,0,0,0.85);
     }
     .ad-corner-close {
-      position: absolute; top: 10px; right: 10px; width: 32px; height: 32px;
-      border-radius: 50%; border: none; background: #ef4444; color: #fff;
-      font-weight: 900; font-size: 14px; display: none; align-items: center; justify-content: center;
-      cursor: pointer; z-index: 20; min-height: 32px;
+      position: absolute; top: 8px; right: 8px; width: 34px; height: 34px;
+      border-radius: 50%; border: 2px solid #fff; background: #dc2626; color: #ffffff;
+      font-weight: 900; font-size: 15px; line-height: 1; display: none;
+      align-items: center; justify-content: center;
+      cursor: pointer; z-index: 35; min-height: 34px; padding: 0;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.7);
     }
     .ad-corner-close.visible { display: flex; }
     .ad-frame-box {
-      width: 100%; min-height: 170px; background: #0b0d13; border: 1px dashed rgba(255, 193, 7, 0.55);
+      width: 100%; height: 210px; max-height: 220px; background: #0b0d13; border: 1px dashed rgba(255, 193, 7, 0.55);
       border-radius: 14px; margin: 12px 0; overflow: hidden; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; padding: 12px; position: relative;
+      align-items: center; justify-content: center; padding: 8px; position: relative;
+    }
+    .ad-inside-video {
+      width: 100%; max-height: 145px; border-radius: 10px; object-fit: contain; background: #000; display: block;
     }
     .ad-timer-pill {
       display: inline-block; background: rgba(255, 193, 7, 0.16); color: var(--gold);
@@ -563,13 +569,13 @@
 
   <!-- टैब 1: एनिमे -->
   <div id="tabAnime" class="tab-page active">
-    <!-- 24-Hour Ad-Free Pass Banner -->
+    <!-- Big Blocking Banner for New / 24h Expired User -->
     <div class="ad-pass-banner" id="adPassBanner">
-      <div style="min-width:0;">
-        <div style="font-size:13px; font-weight:900; color:var(--gold);">🎁 1 Ad = 24 Hours Ad-Free • Watch Anime</div>
-        <div style="font-size:11px; color:#e2e8f0; margin-top:2px;">सिर्फ़ 1 छोटा ऐड देखें और पूरे 24 घंटे बिना किसी ऐड के एनिमे देखें!</div>
+      <div style="width:100%;">
+        <div style="font-size:17px; font-weight:900; color:var(--gold);" id="bigBannerHeadline">🎁 1 Ad = 24 Hours Ad-Free • Watch Anime</div>
+        <div style="font-size:12px; color:#e2e8f0; margin-top:6px; line-height:1.45;">जब तक आप लिंक वाला ऐड देखकर समय पूरा नहीं करेंगे, तब तक यह बैनर नहीं हटेगा और एनिमे नहीं देख पाएंगे।</div>
       </div>
-      <button class="btn-orange" style="white-space:nowrap;" onclick="openAdGateModal(true)">▶ 1 Ad देखें</button>
+      <button class="btn-orange" style="width:100%; justify-content:center; padding:12px; font-size:14px;" onclick="openAdGateModal(true)">🔗 लिंक ऐड दबाएं और देखें</button>
     </div>
 
     <div class="hero-wrap" id="heroContainer"></div>
@@ -770,7 +776,7 @@
           </div>
         </div>
         <input type="text" class="inp" id="admAdDirectUrl" placeholder="Adsterra / Monetag Direct Link URL डालें" />
-        <input type="text" class="inp" id="admAdBannerImg" placeholder="ऐड बैनर इमेज URL (वैकल्पिक)" />
+        <input type="text" class="inp" id="admAdMp4Url" placeholder="ऐड शॉर्ट वीडियो MP4 URL डालें (.mp4)..." />
         <input type="text" class="inp" id="admAdHeadline" placeholder="ऐड शीर्षक (जैसे: 1 Ad = 24 Hours Ad-Free • Watch Anime)" value="1 Ad = 24 Hours Ad-Free • Watch Anime" />
         <div class="row-2" style="margin-top:10px;">
           <button class="btn-orange" style="justify-content:center;" onclick="saveAdSettings()">💾 Ad सेटिंग सेव करें</button>
@@ -1042,17 +1048,17 @@
     </div>
   </div>
 
-  <!-- 1-Step Ad-Unlock & 24-Hour Ad-Free Gate Modal -->
+  <!-- 1-Step Ad-Unlock & 24-Hour Ad-Free Gate Modal (Timer & ❌ strictly inside the ad box) -->
   <div id="adGateOverlay">
     <div class="ad-gate-card">
-      <button class="ad-corner-close" id="adCompleteCloseBtn" onclick="complete24hAdPass()" title="बंद करें">❌</button>
       <div style="font-size:11px; font-weight:900; color:var(--gold); letter-spacing:1px;">MANGA 99 • 24-HOUR AD-FREE PASS</div>
       <div style="font-size:18px; font-weight:900; margin-top:6px;">1 Ad = 24 Hours Ad-Free • Watch Anime</div>
-      <div style="font-size:12px; color:var(--muted); margin-top:4px;">नीचे "▶ ऐड चलाएं" दबाएं — ऐड के अंदर सेकंड पूरे होने पर कोने में ❌ आएगा।</div>
+      <div style="font-size:12px; color:var(--muted); margin-top:4px;">नीचे "▶ ऐड चलाएं" दबाएं — ऐड के अंदर सेकंड पूरे होने पर ऐड के अंदर ही ❌ आएगा।</div>
 
       <div class="ad-frame-box" id="adFrameBox" style="cursor:pointer;" onclick="startSingleStepAd()">
+        <button type="button" class="ad-corner-close" id="adCompleteCloseBtn" onclick="event.stopPropagation(); complete24hAdPass()" title="बंद करें">❌</button>
         <div id="adCustomRenderArea" style="width:100%;"></div>
-        <div class="ad-timer-pill" id="adCountdownText" style="display:none; margin-top:10px;">⏱️ 8 सेकंड बाकी...</div>
+        <div class="ad-timer-pill" id="adCountdownText" style="display:none; margin-top:8px;">⏱️ 8 सेकंड बाकी...</div>
       </div>
 
       <div style="display:flex; gap:8px; justify-content:center; margin-top:14px;">
@@ -1800,7 +1806,7 @@
       seconds: Math.max(3, Math.min(60, Number(rawAd.seconds || 8))),
       freeHours: Math.max(1, Math.min(168, Number(rawAd.freeHours || 24))),
       directUrl: String(rawAd.directUrl || '').trim(),
-      bannerImg: String(rawAd.bannerImg || '').trim(),
+      mp4Url: String(rawAd.mp4Url || rawAd.bannerImg || '').trim(),
       headline: String(rawAd.headline || '1 Ad = 24 Hours Ad-Free • Watch Anime').trim()
     };
     const cleanUsers = (raw.users && typeof raw.users === 'object') ? raw.users : {};
@@ -2432,6 +2438,11 @@
   };
 
   window.launchPlayer = (animeId, explicitEpIdx = null) => {
+    if (!is24hAdPassValid()) {
+      evaluate24hAdPass();
+      openAdGateModal(false);
+      return;
+    }
     if (offlineObjectUrl) { URL.revokeObjectURL(offlineObjectUrl); offlineObjectUrl = null; }
     const a = (cloudState.animeList || []).find(x => x.id === animeId);
     if (!a || !a.episodes || !a.episodes.length) return;
@@ -3358,19 +3369,57 @@
       startBtn.textContent = '▶ ऐड चलाएं';
     }
 
-    const safeImg = safeMediaUrl(cfg.bannerImg, 'image');
+    const bbHead = document.getElementById('bigBannerHeadline');
+    if (bbHead) bbHead.textContent = cfg.headline || '1 Ad = 24 Hours Ad-Free • Watch Anime';
+
     area.innerHTML = `
-      ${safeImg ? `<img src="${escapeHtml(safeImg)}" style="max-height:130px; border-radius:10px; margin-bottom:8px;" />` : ''}
       <div style="font-size:15px; font-weight:900; color:#fff;">${escapeHtml(cfg.headline || '1 Ad = 24 Hours Ad-Free • Watch Anime')}</div>
-      <div style="font-size:11px; color:var(--gold); margin-top:6px; font-weight:800;">👇 ऐड चलाने के लिए नीचे बटन दबाएं</div>
+      <div style="font-size:11px; color:var(--gold); margin-top:6px; font-weight:800;">👇 लिंक ऐड दबाएं — ऐड के अंदर वीडियो व सेकंड चलेंगे</div>
     `;
 
     gate.style.display = 'flex';
   };
 
+  let adStartedAtTs = 0;
+  let adTargetDurationSec = 15;
+  let adWentToExternalSite = false;
+
+  function resetAdDueToEarlyReturn(reasonText) {
+    clearInterval(adCountdownInterval);
+    adCountdownInterval = null;
+    adTimerFinished = false;
+    adHasStartedRunning = false;
+    adStartedAtTs = 0;
+    adWentToExternalSite = false;
+
+    const area = document.getElementById('adCustomRenderArea');
+    const timerEl = document.getElementById('adCountdownText');
+    const startBtn = document.getElementById('adStartRunBtn');
+    const doneBtn = document.getElementById('adCompleteCloseBtn');
+    const cfg = cloudState.adConfig || {};
+
+    if (doneBtn) doneBtn.classList.remove('visible');
+    if (timerEl) {
+      timerEl.style.display = 'inline-block';
+      timerEl.textContent = reasonText || `⚠️ समय पूरा होने से पहले वापस आ गए! दोबारा ऐड देखें`;
+    }
+    if (area) {
+      area.innerHTML = `
+        <div style="font-size:15px; font-weight:900; color:#fff;">${escapeHtml(cfg.headline || '1 Ad = 24 Hours Ad-Free • Watch Anime')}</div>
+        <div style="font-size:11px; color:#fca5a5; margin-top:6px; font-weight:800;">❌ सेकंड पूरे होने से पहले वेबसाइट काटने पर ऐड दोबारा शुरू करना होगा।</div>
+      `;
+    }
+    if (startBtn) {
+      startBtn.style.display = 'inline-flex';
+      startBtn.disabled = false;
+      startBtn.textContent = '▶ दोबारा ऐड चलाएं';
+    }
+  }
+
   window.startSingleStepAd = () => {
     if (adHasStartedRunning) return;
     adHasStartedRunning = true;
+    adTimerFinished = false;
     playUiSound('play');
 
     const cfg = cloudState.adConfig || {};
@@ -3379,44 +3428,57 @@
     const startBtn = document.getElementById('adStartRunBtn');
     const doneBtn = document.getElementById('adCompleteCloseBtn');
 
-    // 1. पहले ऐड चलाएं (Direct Link खुलेगा और ऐड स्क्रीन सक्रिय होगी)
-    const safeLink = safeMediaUrl(cfg.directUrl, 'video');
-    if (safeLink) {
-      window.open(safeLink, '_blank', 'noopener,noreferrer');
-    }
-
     if (startBtn) startBtn.style.display = 'none';
+    if (doneBtn) doneBtn.classList.remove('visible');
 
-    const safeImg = safeMediaUrl(cfg.bannerImg, 'image');
+    const totalSec = Math.max(3, Number(cfg.seconds || 15));
+    adTargetDurationSec = totalSec;
+    adStartedAtTs = Date.now();
+
+    const safeMp4 = safeMediaUrl(cfg.mp4Url, 'video');
     if (area) {
       area.innerHTML = `
-        ${safeImg ? `<img src="${escapeHtml(safeImg)}" style="max-height:130px; border-radius:10px; margin-bottom:8px;" />` : ''}
-        <div style="font-size:14px; font-weight:900; color:var(--green);">📢 ऐड चल रहा है...</div>
-        <div style="font-size:11px; color:#e2e8f0; margin-top:4px;">${escapeHtml(cfg.headline || '1 Ad = 24 Hours Ad-Free • Watch Anime')}</div>
+        ${safeMp4 ? `<video class="ad-inside-video" src="${escapeHtml(safeMp4)}" autoplay playsinline muted loop></video>` : `<div style="font-size:13px; font-weight:800; color:#e2e8f0; padding:12px; background:rgba(255,255,255,0.04); border-radius:10px;">🎬 ${escapeHtml(cfg.headline || '1 Ad = 24 Hours Ad-Free • Watch Anime')}</div>`}
+        <div style="font-size:13px; font-weight:900; color:var(--green); margin-top:6px;">📢 ऐड चल रहा है...</div>
       `;
     }
 
-    // 2. ऐड के अंदर ही सेकंड दिखेंगे कि कितने सेकंड का ऐड लगा है
-    const totalSec = Math.max(3, Number(cfg.seconds || 8));
-    let left = totalSec;
-    if (timerEl) {
-      timerEl.style.display = 'inline-block';
-      timerEl.textContent = `⏱️ ${left} / ${totalSec} सेकंड बाकी...`;
+    const safeLink = safeMediaUrl(cfg.directUrl, 'video');
+    if (safeLink) {
+      adWentToExternalSite = true;
+      window.open(safeLink, '_blank', 'noopener,noreferrer');
     }
 
+    clearInterval(adCountdownInterval);
     adCountdownInterval = setInterval(() => {
-      left--;
+      const elapsedSec = Math.floor((Date.now() - adStartedAtTs) / 1000);
+      const left = Math.max(0, totalSec - elapsedSec);
       if (left <= 0) {
         clearInterval(adCountdownInterval);
+        adCountdownInterval = null;
         adTimerFinished = true;
-        if (timerEl) timerEl.textContent = `✅ समय पूरा! अब ऊपर कोने में ❌ दबाएं`;
-        // 3. पूरे सेकंड खत्म होने पर ऊपर कोने में क्रॉस (❌) बटन आएगा
+        if (timerEl) {
+          timerEl.style.display = 'inline-block';
+          timerEl.textContent = `✅ ${totalSec}s पूरा! अब ❌ दबाएं`;
+        }
         if (doneBtn) doneBtn.classList.add('visible');
       } else {
-        if (timerEl) timerEl.textContent = `⏱️ ${left} / ${totalSec} सेकंड बाकी...`;
+        if (timerEl) {
+          timerEl.style.display = 'inline-block';
+          timerEl.textContent = `⏱️ ${left} / ${totalSec} सेकंड बाकी...`;
+        }
       }
-    }, 1000);
+    }, 250);
   };
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && adHasStartedRunning && !adTimerFinished && adWentToExternalSite) {
+      const elapsedSec = Math.floor((Date.now() - adStartedAtTs) / 1000);
+      if (elapsedSec < adTargetDurationSec) {
+        resetAdDueToEarlyReturn(`⚠️ ${adTargetDurationSec}s पूरे होने से पहले वापस आ गए! दोबारा देखें`);
+      }
+    }
+  });
 
   window.startAdPlaybackAndTimer = () => startSingleStepAd();
   window.triggerAdLinkVisit = () => startSingleStepAd();
@@ -3457,12 +3519,12 @@
     const secEl = document.getElementById('admAdSeconds');
     const hrEl = document.getElementById('admAdFreeHours');
     const urlEl = document.getElementById('admAdDirectUrl');
-    const imgEl = document.getElementById('admAdBannerImg');
+    const mp4El = document.getElementById('admAdMp4Url');
     const headEl = document.getElementById('admAdHeadline');
     if (secEl) secEl.value = cfg.seconds || 8;
     if (hrEl) hrEl.value = cfg.freeHours || 24;
     if (urlEl) urlEl.value = cfg.directUrl || '';
-    if (imgEl) imgEl.value = cfg.bannerImg || '';
+    if (mp4El) mp4El.value = cfg.mp4Url || '';
     if (headEl) headEl.value = cfg.headline || '1 Ad = 24 Hours Ad-Free • Watch Anime';
   }
 
@@ -3471,6 +3533,7 @@
     if (!cloudState.adConfig) cloudState.adConfig = {};
     cloudState.adConfig.enabled = !cloudState.adConfig.enabled;
     syncAdminAdUI();
+    evaluate24hAdPass();
     await saveCloudData();
   };
 
@@ -3481,7 +3544,7 @@
       seconds: Math.max(3, Math.min(60, Number(document.getElementById('admAdSeconds').value || 8))),
       freeHours: Math.max(1, Math.min(168, Number(document.getElementById('admAdFreeHours').value || 24))),
       directUrl: (document.getElementById('admAdDirectUrl').value || '').trim(),
-      bannerImg: (document.getElementById('admAdBannerImg').value || '').trim(),
+      mp4Url: (document.getElementById('admAdMp4Url').value || '').trim(),
       headline: (document.getElementById('admAdHeadline').value || '1 Ad = 24 Hours Ad-Free • Watch Anime').trim()
     };
     syncAdminAdUI();

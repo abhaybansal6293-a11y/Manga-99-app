@@ -623,11 +623,17 @@
 
   <!-- टैब 3: हिस्ट्री और ऑफ़लाइन डाउनलोड -->
   <div id="tabHistory" class="tab-page">
-    <div class="sec-head">
-      <div class="sec-title">🕒 देखने का इतिहास (History)</div>
+    <div class="sec-head" id="animeHistoryHeader">
+      <div class="sec-title">🕒 देखने का इतिहास (Anime History)</div>
       <button class="p-pill" onclick="clearAllHistory()">सब साफ़ करें</button>
     </div>
     <div id="fullHistoryList"></div>
+
+    <div class="sec-head" id="mangaHistoryHeader">
+      <div class="sec-title">📖 मांगा इतिहास (Manga History)</div>
+      <button type="button" class="p-pill" onclick="clearMangaHistory()">सब साफ़ करें</button>
+    </div>
+    <div id="mangaHistoryList"></div>
 
     <div class="sec-head"><div class="sec-title">⬇️ ऑफ़लाइन डाउनलोड (Offline Vault)</div></div>
     <div id="offlineVaultList" style="padding:0 14px;"></div>
@@ -699,9 +705,17 @@
 
     <!-- एडमिन पैनल (प्रोमो कोड: 80090034) -->
     <div id="adminArea" style="display:none;">
-      <div class="card-box" style="border-color:var(--gold);">
+      <div style="padding:10px 14px 2px; display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:12px; font-weight:900; color:var(--gold);">⬅️ बाएं: Anime एडिट • दाएं स्क्रॉल करें: Manga एडिट ➡️</span>
+        <div style="display:flex; gap:5px;">
+          <button type="button" class="p-pill" style="padding:3px 8px; font-size:10px;" onclick="document.getElementById('admEditorsSwipeRow').scrollTo({left:0,behavior:'smooth'})">🎬 Anime</button>
+          <button type="button" class="p-pill" style="padding:3px 8px; font-size:10px; border-color:#38bdf8; color:#38bdf8;" onclick="document.getElementById('admEditorsSwipeRow').scrollTo({left:9999,behavior:'smooth'})">📖 Manga</button>
+        </div>
+      </div>
+      <div id="admEditorsSwipeRow" style="display:flex; gap:12px; overflow-x:auto; scroll-snap-type:x mandatory; padding:4px 14px 8px; scrollbar-width:none;">
+      <div class="card-box" style="border-color:var(--gold); min-width:94%; flex:0 0 94%; margin:0; scroll-snap-align:start;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <div style="font-size:16px; font-weight:900; color:var(--gold);">👑 MANGA 99 एडमिन पैनल</div>
+          <div style="font-size:16px; font-weight:900; color:var(--gold);">👑 Anime डालना / एडिट</div>
           <button class="p-pill" onclick="resetAdminFields()">+ नया फॉर्म</button>
         </div>
 
@@ -759,59 +773,8 @@
         <button class="btn-orange" style="width:100%; margin-top:12px; justify-content:center; padding:12px;" onclick="publishEpisode()">🚀 एपिसोड पब्लिश / अपडेट करें</button>
       </div>
 
-      <!-- Ad Customize & 24h Ad-Free Control -->
-      <div class="card-box" style="border-color:var(--primary);">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <div style="font-size:15px; font-weight:900; color:var(--primary);">📢 Ad Customize (24-Hour Ad-Free पास)</div>
-          <button class="btn-orange" id="admMasterAdBtn" onclick="toggleMasterAdSystem()">OFF (बंद है)</button>
-        </div>
-        <div class="row-2" style="margin-top:8px;">
-          <div>
-            <label style="font-size:11px; color:var(--muted); font-weight:800;">⏱️ ऐड सेकंड (कोने में ❌ का समय):</label>
-            <input type="number" class="inp" style="margin-top:4px;" id="admAdSeconds" value="8" min="3" max="60" placeholder="सेकंड (जैसे 8)" />
-          </div>
-          <div>
-            <label style="font-size:11px; color:var(--muted); font-weight:800;">🔄 फ्री पास अवधि (घंटे):</label>
-            <input type="number" class="inp" style="margin-top:4px;" id="admAdFreeHours" value="24" min="1" max="168" placeholder="24 घंटे" />
-          </div>
-        </div>
-        <input type="text" class="inp" id="admAdDirectUrl" placeholder="Adsterra / Monetag Direct Link URL डालें" />
-        <input type="text" class="inp" id="admAdMp4Url" placeholder="ऐड शॉर्ट वीडियो MP4 URL डालें (.mp4)..." />
-        <input type="text" class="inp" id="admAdHeadline" placeholder="ऐड शीर्षक (जैसे: 1 Ad = 24 Hours Ad-Free • Watch Anime)" value="1 Ad = 24 Hours Ad-Free • Watch Anime" />
-        <div class="row-2" style="margin-top:10px;">
-          <button class="btn-orange" style="justify-content:center;" onclick="saveAdSettings()">💾 Ad सेटिंग सेव करें</button>
-          <button class="btn-dark" onclick="previewAdAsAdmin()">👁️ Ad प्रिव्यू देखें</button>
-        </div>
-      </div>
-
-      <!-- यूज़र स्थिति (केवल एडमिन के लिए) -->
-      <div class="card-box" style="border-color:rgba(0,230,118,0.35);">
-        <div style="font-size:14px; font-weight:900; color:var(--green);">👥 यूज़र स्थिति (केवल एडमिन के लिए)</div>
-        <div class="stat-grid-3">
-          <div class="stat-pill-box"><div class="stat-pill-num" id="admStatTotalUsers">0</div><div style="font-size:10px; color:var(--muted);">कुल यूज़र्स</div></div>
-          <div class="stat-pill-box"><div class="stat-pill-num" id="admStatActiveUsers" style="color:var(--green);">0</div><div style="font-size:10px; color:var(--muted);">बने हुए यूज़र्स</div></div>
-          <div class="stat-pill-box"><div class="stat-pill-num" id="admStatDeletedUsers" style="color:#ff5252;">0</div><div style="font-size:10px; color:var(--muted);">डिलीट करके गए</div></div>
-        </div>
-        <div id="adminUsersDetailList" style="margin-top:8px; max-height:140px; overflow-y:auto;"></div>
-      </div>
-
-      <div class="card-box">
-        <div style="font-size:14px; font-weight:800;">📊 एनालिटिक्स व यूज़र मांगें</div>
-        <div id="adminStats" style="font-size:12px; color:var(--muted); margin-top:5px;"></div>
-        <div id="adminReqList" style="margin-top:8px;"></div>
-      </div>
-
-      <div class="card-box">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <div style="font-size:14px; font-weight:800;">📂 अपलोड की गई सीरीज़ व एपिसोड्स</div>
-          <button type="button" class="p-pill" onclick="clearAdminSearch()">साफ़ करें</button>
-        </div>
-        <input type="text" class="inp" id="adminSearchInp" placeholder="🔍 Search anime (एनिमे नाम, भाषा या एपिसोड खोजें)..." oninput="renderAdminSeriesOnly()" onkeyup="renderAdminSeriesOnly()" />
-        <div id="adminSeriesList" style="margin-top:8px;"></div>
-      </div>
-
       <!-- मांगा डालना व मांगा एडिट पैनल (Anime Admin के बगल में) -->
-      <div class="card-box" id="mangaAdminCard" style="border-color:#38bdf8;">
+      <div class="card-box" id="mangaAdminCard" style="border-color:#38bdf8; min-width:94%; flex:0 0 94%; margin:0; scroll-snap-align:start;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
           <div style="font-size:15px; font-weight:900; color:#38bdf8;">📖 मांगा डालना / मांगा एडिट</div>
           <div style="display:flex; gap:6px;">
@@ -899,6 +862,80 @@
         <input type="text" class="inp" id="mangaAdminSearchInp" placeholder="🔍 Manga Admin Search: मांगा या Chapter खोजें..." oninput="renderMangaAdminList()" onkeyup="renderMangaAdminList()" />
         <div id="mangaAdminSeriesList" style="margin-top:8px;"></div>
       </div>
+      </div>
+
+      <!-- Library Visibility ON/OFF Control (Anime Library & Manga Library) -->
+      <div class="card-box" id="libraryVisibilityCard" style="border-color:#00e676;">
+        <div style="font-size:15px; font-weight:900; color:var(--green);">🎛️ लाइब्रेरी ON / OFF कंट्रोल (Anime &amp; Manga)</div>
+        <div style="font-size:11px; color:var(--muted); margin-top:3px;">एक क्लिक में एनिमे या मांगा की पूरी लाइब्रेरी छिपाएं या वापस लाएं।</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; padding:8px 10px; background:var(--surface-2); border-radius:10px;">
+          <div>
+            <div style="font-size:13px; font-weight:800;">🎬 Anime Library</div>
+            <div style="font-size:10px; color:var(--muted);">OFF करने पर एनिमे गायब व मांगा खुलेगी</div>
+          </div>
+          <button type="button" class="btn-orange" id="admAnimeLibToggleBtn" onclick="toggleLibraryVisibility('anime')">ON</button>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding:8px 10px; background:var(--surface-2); border-radius:10px;">
+          <div>
+            <div style="font-size:13px; font-weight:800;">📖 Manga Library</div>
+            <div style="font-size:10px; color:var(--muted);">OFF करने पर मांगा किसी को नहीं दिखेगी</div>
+          </div>
+          <button type="button" class="btn-orange" id="admMangaLibToggleBtn" onclick="toggleLibraryVisibility('manga')">ON</button>
+        </div>
+      </div>
+
+      <!-- Ad Customize & 24h Ad-Free Control -->
+      <div class="card-box" style="border-color:var(--primary);">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div style="font-size:15px; font-weight:900; color:var(--primary);">📢 Ad Customize (24-Hour Ad-Free पास)</div>
+          <button class="btn-orange" id="admMasterAdBtn" onclick="toggleMasterAdSystem()">OFF (बंद है)</button>
+        </div>
+        <div class="row-2" style="margin-top:8px;">
+          <div>
+            <label style="font-size:11px; color:var(--muted); font-weight:800;">⏱️ ऐड सेकंड (कोने में ❌ का समय):</label>
+            <input type="number" class="inp" style="margin-top:4px;" id="admAdSeconds" value="8" min="3" max="60" placeholder="सेकंड (जैसे 8)" />
+          </div>
+          <div>
+            <label style="font-size:11px; color:var(--muted); font-weight:800;">🔄 फ्री पास अवधि (घंटे):</label>
+            <input type="number" class="inp" style="margin-top:4px;" id="admAdFreeHours" value="24" min="1" max="168" placeholder="24 घंटे" />
+          </div>
+        </div>
+        <input type="text" class="inp" id="admAdDirectUrl" placeholder="Adsterra / Monetag Direct Link URL डालें" />
+        <input type="text" class="inp" id="admAdMp4Url" placeholder="ऐड शॉर्ट वीडियो MP4 URL डालें (.mp4)..." />
+        <input type="text" class="inp" id="admAdHeadline" placeholder="ऐड शीर्षक (जैसे: 1 Ad = 24 Hours Ad-Free • Watch Anime)" value="1 Ad = 24 Hours Ad-Free • Watch Anime" />
+        <div class="row-2" style="margin-top:10px;">
+          <button class="btn-orange" style="justify-content:center;" onclick="saveAdSettings()">💾 Ad सेटिंग सेव करें</button>
+          <button class="btn-dark" onclick="previewAdAsAdmin()">👁️ Ad प्रिव्यू देखें</button>
+        </div>
+      </div>
+
+      <!-- यूज़र स्थिति (केवल एडमिन के लिए) -->
+      <div class="card-box" style="border-color:rgba(0,230,118,0.35);">
+        <div style="font-size:14px; font-weight:900; color:var(--green);">👥 यूज़र स्थिति (केवल एडमिन के लिए)</div>
+        <div class="stat-grid-3">
+          <div class="stat-pill-box"><div class="stat-pill-num" id="admStatTotalUsers">0</div><div style="font-size:10px; color:var(--muted);">कुल यूज़र्स</div></div>
+          <div class="stat-pill-box"><div class="stat-pill-num" id="admStatActiveUsers" style="color:var(--green);">0</div><div style="font-size:10px; color:var(--muted);">बने हुए यूज़र्स</div></div>
+          <div class="stat-pill-box"><div class="stat-pill-num" id="admStatDeletedUsers" style="color:#ff5252;">0</div><div style="font-size:10px; color:var(--muted);">डिलीट करके गए</div></div>
+        </div>
+        <div id="adminUsersDetailList" style="margin-top:8px; max-height:140px; overflow-y:auto;"></div>
+      </div>
+
+      <div class="card-box">
+        <div style="font-size:14px; font-weight:800;">📊 एनालिटिक्स व यूज़र मांगें</div>
+        <div id="adminStats" style="font-size:12px; color:var(--muted); margin-top:5px;"></div>
+        <div id="adminReqList" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="card-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div style="font-size:14px; font-weight:800;">📂 अपलोड की गई सीरीज़ व एपिसोड्स</div>
+          <button type="button" class="p-pill" onclick="clearAdminSearch()">साफ़ करें</button>
+        </div>
+        <input type="text" class="inp" id="adminSearchInp" placeholder="🔍 Search anime (एनिमे नाम, भाषा या एपिसोड खोजें)..." oninput="renderAdminSeriesOnly()" onkeyup="renderAdminSeriesOnly()" />
+        <div id="adminSeriesList" style="margin-top:8px;"></div>
+      </div>
+
+
 
     </div>
   </div>
@@ -930,6 +967,10 @@
       <button class="p-pill" id="mrPrevChBtn" onclick="changeMangaChapter(-1)">← पिछला Chapter</button>
       <select id="mrChapterSelect" class="p-pill" onchange="selectMangaChapterByIdx(this.value)"></select>
       <button class="p-pill" id="mrNextChBtn" onclick="changeMangaChapter(1)">अगला Chapter →</button>
+    </div>
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:7px 12px; background:#111522; border-bottom:1px solid var(--border); gap:8px;">
+      <span style="font-size:11px; font-weight:800; color:var(--gold);">⚡ हिंदी ऑटो-प्ले + तेज़ स्क्रॉल (एनिमे स्टाइल)</span>
+      <button type="button" class="btn-orange" id="mrAutoAnimeModeBtn" style="padding:5px 12px; font-size:11px; min-height:30px;" onclick="toggleMangaAutoAnimeMode()">AUTO: OFF</button>
     </div>
     <div class="mr-pages-wrap" id="mrPagesContainer"></div>
     <audio id="mangaVoiceAudio" preload="none" onended="onMangaVoiceEnded()" onerror="onMangaVoiceEnded()"></audio>
@@ -1994,6 +2035,17 @@
   }
 
   window.openTab = (id, btn, fromPop = false) => {
+    const rawLib = (typeof getLibraryConfig === 'function') ? getLibraryConfig() : { animeEnabled: true, mangaEnabled: true };
+    const effAnime = adminOpen ? true : rawLib.animeEnabled;
+    const effManga = adminOpen ? true : rawLib.mangaEnabled;
+    if (!effAnime && (id === 'tabAnime' || id === 'tabSearch')) {
+      id = effManga ? 'tabManga' : 'tabProfile';
+      btn = document.getElementById(effManga ? 'navManga' : 'navProfile');
+    }
+    if (!effManga && id === 'tabManga') {
+      id = effAnime ? 'tabAnime' : 'tabProfile';
+      btn = document.getElementById(effAnime ? 'navAnime' : 'navProfile');
+    }
     if (!fromPop) {
       playUiSound('nav');
       if (id !== 'tabAnime') history.pushState({ m99Page: id }, '');
@@ -2373,6 +2425,12 @@
   };
 
   window.renderSearch = () => {
+    const lib = (typeof getLibraryConfig === 'function') ? getLibraryConfig() : { animeEnabled: true, mangaEnabled: true };
+    if (!lib.animeEnabled && !adminOpen) {
+      const tList = document.getElementById('trendingSearchList');
+      if (tList) tList.innerHTML = `<div style="text-align:center; color:var(--muted); font-size:12px; padding:16px;">Anime Library फ़िलहाल OFF है।</div>`;
+      return;
+    }
     const q = (document.getElementById('searchInp').value || '').toLowerCase().trim();
     const list = (cloudState.animeList || []).filter(a => {
       const gText = (Array.isArray(a.genres) ? a.genres.join(' ') : (a.mood || '')).toLowerCase();
@@ -2403,6 +2461,7 @@
   window.clearRecentSearches = () => { playUiSound('back'); localStorage.removeItem('m99_recent_searches'); renderSearch(); };
 
   async function renderHistoryAndSchedule() {
+    if (typeof renderMangaHistory === 'function') renderMangaHistory();
     const hist = readJSON('m99_history', []);
     document.getElementById('fullHistoryList').innerHTML = hist.length ? hist.map((h, i) => {
       const poster = safeMediaUrl(h.poster, 'image');
@@ -2438,6 +2497,13 @@
   };
 
   window.launchPlayer = (animeId, explicitEpIdx = null) => {
+    const lib = (typeof getLibraryConfig === 'function') ? getLibraryConfig() : { animeEnabled: true, mangaEnabled: true };
+    if (!lib.animeEnabled && !adminOpen) {
+      if (lib.mangaEnabled && typeof openTab === 'function') {
+        openTab('tabManga', document.getElementById('navManga'));
+      }
+      return;
+    }
     if (!is24hAdPassValid()) {
       evaluate24hAdPass();
       openAdGateModal(false);
@@ -3504,6 +3570,7 @@
       playUiSound('play'); adminOpen = true;
       document.getElementById('adminArea').style.display = 'block';
       evaluate24hAdPass();
+      applyLibraryVisibilityState('tabProfile');
       renderAdminLists(); field.value = '';
     } else { playUiSound('back'); }
   };
@@ -4059,15 +4126,62 @@
     }).join('') : `<div style="grid-column:1/-1; text-align:center; color:var(--muted); font-size:12px; padding:20px;">अभी कोई मांगा उपलब्ध नहीं है। प्रोफाइल → एडमिन पैनल से मांगा जोड़ें।</div>`;
   }
 
-  window.openMangaReader = (mangaId) => {
+  function recordMangaHistory(m, chIdx) {
+    if (!m) return;
+    const ch = (m.chapters || [])[chIdx] || (m.chapters || [])[0];
+    let list = readJSON('m99_manga_history', []).filter(x => x.mangaId !== m.id);
+    list.unshift({
+      mangaId: m.id,
+      title: m.title || 'Manga',
+      cover: m.cover || '',
+      chIdx: chIdx || 0,
+      chNum: ch ? ch.num : 1,
+      chTitle: ch ? (ch.title || '') : '',
+      at: Date.now()
+    });
+    writeJSON('m99_manga_history', list.slice(0, 20));
+    renderMangaHistory();
+  }
+
+  window.renderMangaHistory = () => {
+    const box = document.getElementById('mangaHistoryList');
+    if (!box) return;
+    const hist = readJSON('m99_manga_history', []);
+    const fallbackCov = "data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2338bdf8' font-family='sans-serif' font-size='34' font-weight='bold'%3EMANGA 99%3C/text%3E%3C/svg%3E";
+    box.innerHTML = hist.length ? hist.map((h, idx) => {
+      const cov = safeMediaUrl(h.cover, 'image') || fallbackCov;
+      return `<div class="hist-card"><div style="display:flex; align-items:center; gap:10px; flex:1; cursor:pointer;" onclick="openMangaReaderAt(${jsArg(h.mangaId)}, ${Number(h.chIdx) || 0})"><img src="${escapeHtml(cov)}" style="width:46px; height:62px; border-radius:8px; object-fit:cover;" /><div><b>${escapeHtml(h.title)} • Ch ${escapeHtml(h.chNum)}</b><div style="font-size:11px; color:var(--primary);">▶ यहीं से पढ़ें</div></div></div><button type="button" class="p-pill" onclick="removeMangaHistoryItem(${idx})">🗑️</button></div>`;
+    }).join('') : `<div style="text-align:center; color:var(--muted); font-size:12px; padding:14px;">मांगा इतिहास खाली है।</div>`;
+  };
+
+  window.removeMangaHistoryItem = (idx) => {
+    playUiSound('back');
+    const h = readJSON('m99_manga_history', []);
+    h.splice(idx, 1);
+    writeJSON('m99_manga_history', h);
+    renderMangaHistory();
+  };
+
+  window.clearMangaHistory = () => {
+    playUiSound('back');
+    localStorage.removeItem('m99_manga_history');
+    renderMangaHistory();
+  };
+
+  window.openMangaReaderAt = (mangaId, chIndex = 0) => {
     const m = (cloudState.mangaList || []).find(x => x.id === mangaId);
     if (!m || !m.chapters || !m.chapters.length) return;
     playUiSound('play');
     readerMangaObj = m;
-    readerChIdx = 0;
+    readerChIdx = Math.max(0, Math.min(m.chapters.length - 1, Number(chIndex) || 0));
+    recordMangaHistory(m, readerChIdx);
     history.pushState({ m99Page: 'mangaReader' }, '');
     document.getElementById('mangaReaderModal').style.display = 'flex';
     renderMangaReaderChapter();
+  };
+
+  window.openMangaReader = (mangaId) => {
+    openMangaReaderAt(mangaId, 0);
   };
 
   window.closeMangaReader = () => {
@@ -4090,6 +4204,7 @@
     if (next >= 0 && next < readerMangaObj.chapters.length) {
       stopMangaVoice();
       readerChIdx = next;
+      recordMangaHistory(readerMangaObj, readerChIdx);
       renderMangaReaderChapter();
     }
   };
@@ -4658,11 +4773,356 @@
       </div>`).join('') : `<div style="font-size:12px; color:var(--muted); padding:8px;">कोई मांगा नहीं मिला।</div>`;
   }
 
+  // --- LIBRARY ON/OFF VISIBILITY CONTROLLER ---
+  function getLibraryConfig() {
+    const cfg = cloudState.libraryConfig || {};
+    return {
+      animeEnabled: cfg.animeEnabled !== false,
+      mangaEnabled: cfg.mangaEnabled !== false
+    };
+  }
+
+  function syncAdminLibraryToggleUI() {
+    const lib = getLibraryConfig();
+    const aBtn = document.getElementById('admAnimeLibToggleBtn');
+    const mBtn = document.getElementById('admMangaLibToggleBtn');
+    if (aBtn) {
+      aBtn.textContent = lib.animeEnabled ? 'ON' : 'OFF';
+      aBtn.style.background = lib.animeEnabled ? 'linear-gradient(135deg,#00c853,#00e676)' : '#dc2626';
+      aBtn.style.color = lib.animeEnabled ? '#04130a' : '#fff';
+    }
+    if (mBtn) {
+      mBtn.textContent = lib.mangaEnabled ? 'ON' : 'OFF';
+      mBtn.style.background = lib.mangaEnabled ? 'linear-gradient(135deg,#00c853,#00e676)' : '#dc2626';
+      mBtn.style.color = lib.mangaEnabled ? '#04130a' : '#fff';
+    }
+  }
+
+  function applyLibraryVisibilityState(preferredTabId = null) {
+    const rawLib = getLibraryConfig();
+    syncAdminLibraryToggleUI();
+
+    // For Admin (adminOpen === true), both Anime and Manga libraries remain accessible/ON so admin can always manage & view both!
+    const effAnime = adminOpen ? true : rawLib.animeEnabled;
+    const effManga = adminOpen ? true : rawLib.mangaEnabled;
+
+    const navAnime = document.getElementById('navAnime');
+    const navSearch = document.getElementById('navSearch');
+    const navManga = document.getElementById('navManga');
+    const tabAnime = document.getElementById('tabAnime');
+    const tabSearch = document.getElementById('tabSearch');
+    const tabManga = document.getElementById('tabManga');
+
+    if (navAnime) navAnime.style.display = effAnime ? '' : 'none';
+    if (navSearch) navSearch.style.display = effAnime ? '' : 'none';
+    if (navManga) navManga.style.display = effManga ? '' : 'none';
+
+    const animeHistorySec = document.getElementById('animeHistoryHeader');
+    const animeHistoryList = document.getElementById('fullHistoryList');
+    const mangaHistorySec = document.getElementById('mangaHistoryHeader');
+    const mangaHistoryList = document.getElementById('mangaHistoryList');
+    const animeOfflineSec = document.getElementById('offlineVaultList')?.previousElementSibling;
+    const animeOfflineList = document.getElementById('offlineVaultList');
+    const animeGenresSec = document.getElementById('historyGenreChips')?.previousElementSibling;
+    const animeGenresChips = document.getElementById('historyGenreChips');
+    const animeGenresGrid = document.getElementById('historyGenreGrid');
+
+    if (animeHistorySec) animeHistorySec.style.display = effAnime ? '' : 'none';
+    if (animeHistoryList) animeHistoryList.style.display = effAnime ? '' : 'none';
+    if (mangaHistorySec) mangaHistorySec.style.display = effManga ? '' : 'none';
+    if (mangaHistoryList) mangaHistoryList.style.display = effManga ? '' : 'none';
+    if (animeOfflineSec) animeOfflineSec.style.display = effAnime ? '' : 'none';
+    if (animeOfflineList) animeOfflineList.style.display = effAnime ? '' : 'none';
+    if (animeGenresSec) animeGenresSec.style.display = effAnime ? '' : 'none';
+    if (animeGenresChips) animeGenresChips.style.display = effAnime ? '' : 'none';
+    if (animeGenresGrid) animeGenresGrid.style.display = effAnime ? '' : 'none';
+
+    if (!effAnime) {
+      if (tabAnime) tabAnime.classList.remove('active');
+      if (tabSearch) tabSearch.classList.remove('active');
+      const sInp = document.getElementById('searchInp');
+      if (sInp) sInp.value = '';
+      const tList = document.getElementById('trendingSearchList');
+      if (tList) tList.innerHTML = '';
+    }
+
+    const curActive = preferredTabId || document.querySelector('.tab-page.active')?.id || 'tabAnime';
+
+    if (!effAnime && (curActive === 'tabAnime' || curActive === 'tabSearch')) {
+      document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      if (effManga && tabManga) {
+        tabManga.classList.add('active');
+        if (navManga) navManga.classList.add('active');
+        renderMangaLibrary();
+      } else {
+        const tabProf = document.getElementById('tabProfile');
+        const navProf = document.getElementById('navProfile');
+        if (tabProf) tabProf.classList.add('active');
+        if (navProf) navProf.classList.add('active');
+        refreshProfile();
+      }
+      return;
+    }
+
+    if (!effManga && curActive === 'tabManga') {
+      document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      if (effAnime && tabAnime) {
+        tabAnime.classList.add('active');
+        if (navAnime) navAnime.classList.add('active');
+      } else {
+        const tabProf = document.getElementById('tabProfile');
+        const navProf = document.getElementById('navProfile');
+        if (tabProf) tabProf.classList.add('active');
+        if (navProf) navProf.classList.add('active');
+        refreshProfile();
+      }
+    }
+  }
+
+  window.toggleLibraryVisibility = async (which) => {
+    playUiSound('play');
+    if (!cloudState.libraryConfig || typeof cloudState.libraryConfig !== 'object') {
+      cloudState.libraryConfig = { animeEnabled: true, mangaEnabled: true };
+    }
+    if (which === 'anime') {
+      const nextVal = !(cloudState.libraryConfig.animeEnabled !== false);
+      cloudState.libraryConfig.animeEnabled = nextVal;
+      if (!nextVal && cloudState.libraryConfig.mangaEnabled === false) {
+        cloudState.libraryConfig.mangaEnabled = true;
+      }
+    } else if (which === 'manga') {
+      const nextVal = !(cloudState.libraryConfig.mangaEnabled !== false);
+      cloudState.libraryConfig.mangaEnabled = nextVal;
+      if (!nextVal && cloudState.libraryConfig.animeEnabled === false) {
+        cloudState.libraryConfig.animeEnabled = true;
+      }
+    }
+    applyLibraryVisibilityState('tabProfile');
+    await saveCloudData();
+  };
+
+  const _origNormalizeAfterManga = normalizeFirebaseData;
+  normalizeFirebaseData = function(raw) {
+    _origNormalizeAfterManga(raw);
+    const lc = (raw && typeof raw.libraryConfig === 'object') ? raw.libraryConfig : {};
+    cloudState.libraryConfig = {
+      animeEnabled: lc.animeEnabled !== false,
+      mangaEnabled: lc.mangaEnabled !== false
+    };
+  };
+
+  const _origSaveAfterManga = saveCloudData;
+  saveCloudData = async function() {
+    if (!cloudState.libraryConfig) cloudState.libraryConfig = { animeEnabled: true, mangaEnabled: true };
+    const res = await _origSaveAfterManga();
+    try {
+      await update(fbRootRef, { libraryConfig: cloudState.libraryConfig });
+    } catch (e) {}
+    return res;
+  };
+
+  const _origRenderEverything = renderEverything;
+  renderEverything = function() {
+    _origRenderEverything();
+    applyLibraryVisibilityState();
+  };
+
+  // --- MANGA AUTO-PLAY HINDI EARS + FAST AUTO-SCROLL (ANIME STYLE) ---
+  let mangaAutoAnimeMode = false;
+  let mangaAutoScrollRaf = null;
+  let mangaAutoStepTimer = null;
+  let mangaAutoQueue = [];
+  let mangaAutoCursor = 0;
+
+  function stopMangaAutoAnimeMode() {
+    mangaAutoAnimeMode = false;
+    mangaAutoQueue = [];
+    mangaAutoCursor = 0;
+    clearTimeout(mangaAutoStepTimer);
+    if (mangaAutoScrollRaf) {
+      cancelAnimationFrame(mangaAutoScrollRaf);
+      mangaAutoScrollRaf = null;
+    }
+    stopMangaVoice();
+    const btn = document.getElementById('mrAutoAnimeModeBtn');
+    if (btn) {
+      btn.textContent = 'AUTO: OFF';
+      btn.style.background = 'var(--primary)';
+    }
+  }
+
+  function fastScrollToEarPin(targetEl, durationMs = 380) {
+    return new Promise(resolve => {
+      const scroller = document.getElementById('mangaReaderModal');
+      if (!scroller || !targetEl || !targetEl.getBoundingClientRect) return resolve();
+      const scrollerRect = scroller.getBoundingClientRect();
+      const elRect = targetEl.getBoundingClientRect();
+      // Center the exact 👂 voice pin in the reader viewport so the user sees the panel & ear icon clearly
+      const desiredOffsetInView = scrollerRect.height * 0.42;
+      const delta = elRect.top - scrollerRect.top - desiredOffsetInView;
+      const startY = scroller.scrollTop;
+      const targetY = Math.max(0, Math.min(scroller.scrollHeight - scroller.clientHeight, startY + delta));
+      const dist = targetY - startY;
+      if (Math.abs(dist) < 4) return resolve();
+      const t0 = performance.now();
+      function step(now) {
+        const p = Math.min(1, (now - t0) / durationMs);
+        const ease = 1 - Math.pow(1 - p, 3);
+        scroller.scrollTop = startY + dist * ease;
+        if (p < 1) {
+          mangaAutoScrollRaf = requestAnimationFrame(step);
+        } else {
+          mangaAutoScrollRaf = null;
+          resolve();
+        }
+      }
+      mangaAutoScrollRaf = requestAnimationFrame(step);
+    });
+  }
+
+  function buildHindiAutoQueueForChapter() {
+    const ch = readerMangaObj?.chapters?.[readerChIdx];
+    const pages = ch?.pages || [];
+    const items = [];
+    pages.forEach((pg, pIdx) => {
+      const boxEl = document.getElementById('mrPageBox_' + pIdx);
+      const pins = pg.voicePins || [];
+      pins.forEach((pn, pnIdx) => {
+        const btnEl = document.getElementById(`earBtn_${pIdx}_${pnIdx}`);
+        const speakerStr = String(pn.speaker || '');
+        const isHindi = !/english|eng|japanese|jap|korean|kor/i.test(speakerStr);
+        if (isHindi) {
+          items.push({
+            pIdx,
+            pnIdx,
+            boxEl,
+            btnEl,
+            audioUrl: safeMediaUrl(pn.audioUrl, 'video') || ('tts:' + (speakerStr || 'पढ़ें'))
+          });
+        }
+      });
+    });
+    return items;
+  }
+
+  async function runNextAutoMangaStep() {
+    if (!mangaAutoAnimeMode) return;
+    if (mangaAutoCursor >= mangaAutoQueue.length) {
+      if (readerMangaObj && readerChIdx + 1 < readerMangaObj.chapters.length) {
+        readerChIdx += 1;
+        renderMangaReaderChapter();
+        const _mrModal = document.getElementById('mangaReaderModal'); if (_mrModal) _mrModal.scrollTop = 0;
+        mangaAutoQueue = buildHindiAutoQueueForChapter();
+        mangaAutoCursor = 0;
+        if (!mangaAutoQueue.length) {
+          stopMangaAutoAnimeMode();
+          return;
+        }
+      } else {
+        stopMangaAutoAnimeMode();
+        return;
+      }
+    }
+
+    const curItem = mangaAutoQueue[mangaAutoCursor++];
+    if (!curItem) return;
+
+    const scrollTarget = curItem.btnEl || curItem.boxEl;
+    if (scrollTarget) {
+      await fastScrollToEarPin(scrollTarget, 380);
+    }
+    if (!mangaAutoAnimeMode) return;
+
+    const finishAndAdvance = () => {
+      if (!mangaAutoAnimeMode) return;
+      clearTimeout(mangaAutoStepTimer);
+      mangaAutoStepTimer = setTimeout(() => {
+        runNextAutoMangaStep();
+      }, 280);
+    };
+
+    if (curItem.audioUrl && curItem.audioUrl.startsWith('tts:') && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(curItem.audioUrl.slice(4));
+        utter.lang = 'hi-IN';
+        utter.rate = 1.25;
+        if (curItem.btnEl) curItem.btnEl.classList.add('playing');
+        utter.onend = () => {
+          if (curItem.btnEl) curItem.btnEl.classList.remove('playing');
+          finishAndAdvance();
+        };
+        utter.onerror = () => {
+          if (curItem.btnEl) curItem.btnEl.classList.remove('playing');
+          finishAndAdvance();
+        };
+        window.speechSynthesis.speak(utter);
+        return;
+      } catch (e) {}
+    }
+
+    const aud = document.getElementById('mangaVoiceAudio');
+    if (aud && curItem.audioUrl) {
+      if (activePlayingEarEl) activePlayingEarEl.classList.remove('playing');
+      activePlayingEarEl = curItem.btnEl || null;
+      if (curItem.btnEl) curItem.btnEl.classList.add('playing');
+      aud.onended = () => {
+        onMangaVoiceEnded();
+        finishAndAdvance();
+      };
+      aud.onerror = () => {
+        onMangaVoiceEnded();
+        finishAndAdvance();
+      };
+      aud.src = curItem.audioUrl;
+      aud.playbackRate = 1.15;
+      aud.play().catch(() => {
+        onMangaVoiceEnded();
+        finishAndAdvance();
+      });
+    } else {
+      finishAndAdvance();
+    }
+  }
+
+  window.toggleMangaAutoAnimeMode = () => {
+    if (mangaAutoAnimeMode) {
+      stopMangaAutoAnimeMode();
+      return;
+    }
+    mangaAutoAnimeMode = true;
+    const btn = document.getElementById('mrAutoAnimeModeBtn');
+    if (btn) {
+      btn.textContent = 'AUTO: ON ▶';
+      btn.style.background = 'linear-gradient(135deg,#00c853,#00e676)';
+      btn.style.color = '#04130a';
+    }
+    mangaAutoQueue = buildHindiAutoQueueForChapter();
+    mangaAutoCursor = 0;
+    runNextAutoMangaStep();
+  };
+
+  const _origCloseMangaReader = window.closeMangaReader;
+  window.closeMangaReader = function() {
+    stopMangaAutoAnimeMode();
+    _origCloseMangaReader();
+  };
+
+  // Ensure each manga page box in reader has id="mrPageBox_X"
+  const _origRenderMangaReaderChapter = renderMangaReaderChapter;
+  renderMangaReaderChapter = function() {
+    _origRenderMangaReaderChapter();
+    const boxes = document.querySelectorAll('#mrPagesContainer .mr-page-box');
+    boxes.forEach((b, idx) => b.setAttribute('id', 'mrPageBox_' + idx));
+  };
+
   // Hook Manga rendering into openTab & renderEverything
   const origOpenTabFn = window.openTab;
   window.openTab = function(id, btn, fromPop = false) {
     origOpenTabFn(id, btn, fromPop);
-    if (id === 'tabManga') renderMangaLibrary();
+    if (id === 'tabManga') { renderMangaLibrary(); renderMangaHistory(); }
     if (id === 'tabProfile' && adminOpen) {
       syncMangaChapterAndPageUI();
       renderMangaAdminList();
@@ -4670,6 +5130,7 @@
   };
   setTimeout(() => {
     renderMangaLibrary();
+    renderMangaHistory();
     syncMangaChapterAndPageUI();
     renderMangaAdminList();
   }, 400);

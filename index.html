@@ -1052,14 +1052,14 @@
       const now = audioCtx.currentTime;
       // Epic instrumental anime intro swell + golden shimmer arpeggio (no voice)
       const notes = [
-        { f: 110.00, t: 0.00, d: 4.20, type: 'sine', vol: 0.060 },
-        { f: 164.81, t: 0.10, d: 4.00, type: 'triangle', vol: 0.042 },
-        { f: 220.00, t: 0.25, d: 3.70, type: 'sine', vol: 0.045 },
-        { f: 329.63, t: 0.55, d: 1.50, type: 'triangle', vol: 0.038 },
-        { f: 440.00, t: 0.90, d: 1.60, type: 'sine', vol: 0.042 },
-        { f: 493.88, t: 1.35, d: 1.50, type: 'triangle', vol: 0.036 },
-        { f: 659.25, t: 1.80, d: 2.10, type: 'sine', vol: 0.045 },
-        { f: 880.00, t: 2.35, d: 1.80, type: 'sine', vol: 0.032 }
+        { f: 110.00, t: 0.00, d: 4.20, type: 'sine', vol: 0.24 },
+        { f: 164.81, t: 0.10, d: 4.00, type: 'triangle', vol: 0.20 },
+        { f: 220.00, t: 0.25, d: 3.70, type: 'sine', vol: 0.22 },
+        { f: 329.63, t: 0.55, d: 1.50, type: 'triangle', vol: 0.18 },
+        { f: 440.00, t: 0.90, d: 1.60, type: 'sine', vol: 0.22 },
+        { f: 493.88, t: 1.35, d: 1.50, type: 'triangle', vol: 0.18 },
+        { f: 659.25, t: 1.80, d: 2.10, type: 'sine', vol: 0.24 },
+        { f: 880.00, t: 2.35, d: 1.80, type: 'sine', vol: 0.18 }
       ];
       notes.forEach(n => {
         const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
@@ -1429,16 +1429,29 @@
       exitLandscapeFull();
       history.pushState({ m99Page: 'player' }, '');
     } else if (pScreen && pScreen.style.display === 'flex') {
+      forceStopAllPlayerAudio();
       closePlayer(true);
       history.pushState({ m99Page: 'home' }, '');
     } else if (aModal && aModal.style.display === 'flex') {
       aModal.style.display = 'none';
       history.pushState({ m99Page: 'home' }, '');
     } else if (activeTabEl && activeTabEl.id !== 'tabAnime') {
+      forceStopAllPlayerAudio();
       openTab('tabAnime', document.getElementById('navAnime'), true);
       history.pushState({ m99Page: 'home' }, '');
     } else {
+      forceStopAllPlayerAudio();
       history.pushState({ m99Page: 'home' }, '');
+    }
+  });
+
+  window.addEventListener('pagehide', () => {
+    forceStopAllPlayerAudio();
+  });
+
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && !document.webkitFullscreenElement && isLandscapeLocked) {
+      exitLandscapeFull();
     }
   });
 
@@ -1450,10 +1463,12 @@
       const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
       osc.connect(g); g.connect(audioCtx.destination);
       const t = audioCtx.currentTime;
-      if (type === 'nav') { osc.frequency.setValueAtTime(520, t); osc.frequency.exponentialRampToValueAtTime(680, t + 0.07); g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.08); osc.start(t); osc.stop(t + 0.08); }
-      else if (type === 'like') { osc.type = 'triangle'; osc.frequency.setValueAtTime(620, t); osc.frequency.exponentialRampToValueAtTime(980, t + 0.12); g.gain.setValueAtTime(0.1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.13); osc.start(t); osc.stop(t + 0.13); }
-      else if (type === 'play') { osc.frequency.setValueAtTime(290, t); osc.frequency.exponentialRampToValueAtTime(550, t + 0.15); g.gain.setValueAtTime(0.11, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.16); osc.start(t); osc.stop(t + 0.16); }
-      else { osc.frequency.setValueAtTime(380, t); osc.frequency.exponentialRampToValueAtTime(230, t + 0.09); g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.1); osc.start(t); osc.stop(t + 0.1); }
+      if (type === 'nav') { osc.type = 'sine'; osc.frequency.setValueAtTime(540, t); osc.frequency.exponentialRampToValueAtTime(760, t + 0.075); g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.085); osc.start(t); osc.stop(t + 0.09); }
+      else if (type === 'like') { osc.type = 'triangle'; osc.frequency.setValueAtTime(640, t); osc.frequency.exponentialRampToValueAtTime(1040, t + 0.13); g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14); osc.start(t); osc.stop(t + 0.15); }
+      else if (type === 'play') { osc.type = 'triangle'; osc.frequency.setValueAtTime(310, t); osc.frequency.exponentialRampToValueAtTime(620, t + 0.16); g.gain.setValueAtTime(0.20, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.17); osc.start(t); osc.stop(t + 0.18); }
+      else if (type === 'ad') { osc.type = 'sawtooth'; osc.frequency.setValueAtTime(420, t); osc.frequency.exponentialRampToValueAtTime(720, t + 0.14); g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15); osc.start(t); osc.stop(t + 0.16); }
+      else if (type === 'quality') { osc.type = 'sine'; osc.frequency.setValueAtTime(780, t); osc.frequency.exponentialRampToValueAtTime(1020, t + 0.07); g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.08); osc.start(t); osc.stop(t + 0.09); }
+      else { osc.type = 'sine'; osc.frequency.setValueAtTime(400, t); osc.frequency.exponentialRampToValueAtTime(220, t + 0.10); g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.11); osc.start(t); osc.stop(t + 0.12); }
     } catch (e) {}
   }
 
@@ -1921,7 +1936,7 @@
               <span class="cr-cw-play">▶</span>
               <div style="min-width:0;">
                 <div class="cr-cw-title">${escapeHtml(it.anime.title)}</div>
-                <div class="cr-cw-sub">S${sNum} • एपिसोड ${epNum}</div>
+                <div class="cr-cw-sub">${isMovieItem(it.anime, it.ep) ? 'मूवी' : `एनिमे • S${sNum} एपिसोड ${epNum}`}</div>
               </div>
             </div>
             <span class="cr-cw-rem">${escapeHtml(formatRemainingBadge(it.remSec))}</span>
@@ -2036,6 +2051,32 @@
     updateHeroSlideVisuals();
   };
 
+  function isMovieItem(a, ep) {
+    if (!a) return false;
+    const genres = Array.isArray(a.genres) ? a.genres : [];
+    const epTitle = (ep && ep.title ? ep.title : '').toLowerCase();
+    const sTitle = (a.title || '').toLowerCase();
+    const eps = a.episodes || [];
+    const hasMovieGenre = genres.some(g => String(g).trim() === 'मूवी' || String(g).toLowerCase() === 'movie') || (a.mood || '').trim() === 'मूवी';
+    const hasMovieName = epTitle.includes('movie') || epTitle.includes('मूवी') || sTitle.includes('movie') || sTitle.includes('मूवी');
+    const singleEpMovie = eps.length === 1 && (epTitle === 'movie' || epTitle === 'मूवी' || epTitle === 'full movie');
+    return hasMovieGenre || hasMovieName || singleEpMovie;
+  }
+
+  function getCardTopBadgeText(a, ep) {
+    if (isMovieItem(a, ep)) {
+      return 'मूवी';
+    }
+    const eps = a.episodes || [];
+    const targetEp = ep || eps[eps.length - 1] || eps[0];
+    if (targetEp) {
+      const sNum = Number(targetEp.season || 1);
+      const seasonEpCount = eps.filter(e => Number(e.season || 1) === sNum).length;
+      return `एनिमे • S${sNum} Ep${targetEp.num} (${seasonEpCount} Ep)`;
+    }
+    return `एनिमे • ${eps.length} एपिसोड`;
+  }
+
   function renderLatestUnique() {
     const list = cloudState.animeList || [];
     const latestPerSeries = [];
@@ -2057,7 +2098,7 @@
     latestPerSeries.sort((x, y) => y.ts - x.ts);
     document.getElementById('latestRow').innerHTML = latestPerSeries.slice(0, 12).map(it => {
       const poster = safeMediaUrl(it.a.poster, 'image');
-      const epSummaryBadge = `S${it.sNum} Ep${it.latestEp.num} • ${it.seasonEpCount} Ep`;
+      const epSummaryBadge = getCardTopBadgeText(it.a, it.latestEp);
       return `
       <div class="poster-card h-item" onclick="launchPlayer(${jsArg(it.a.id)})">
         <div class="poster-img-wrap">
@@ -2073,10 +2114,11 @@
 
   function buildHorizontalPosterCard(a) {
     const poster = safeMediaUrl(a.poster, 'image');
+    const topBadge = getCardTopBadgeText(a);
     return `
       <div class="poster-card h-item" onclick="launchPlayer(${jsArg(a.id)})">
         <div class="poster-img-wrap">
-          <span class="badge-tl ${a.status === 'Ongoing' ? 'ongoing' : ''}">${escapeHtml(a.status || 'Completed')}</span>
+          <span class="badge-tl ${a.status === 'Ongoing' ? 'ongoing' : ''}">${escapeHtml(topBadge)}</span>
           <span class="badge-lang-tr">${escapeHtml(a.lang || 'Hindi dub')}</span>
           ${poster ? `<img src=\"${escapeHtml(poster)}\" loading="lazy" decoding="async" alt="${escapeHtml(a.title)}" onerror="if(this.dataset.fb)return;this.dataset.fb=1;this.src='data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='48%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='44' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='20'%3EPoster Unavailable%3C/text%3E%3C/svg%3E';" />` : `<img src=\"data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='47%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='42' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='18'%3EPoster Unavailable%3C/text%3E%3C/svg%3E\" loading=\"lazy\" decoding=\"async\" />`}
         </div>
@@ -2122,10 +2164,11 @@
     }
     document.getElementById('recommendedGrid').innerHTML = list.length ? list.map(a => {
       const poster = safeMediaUrl(a.poster, 'image');
+      const topBadge = getCardTopBadgeText(a);
       return `
       <div class="poster-card" onclick="launchPlayer(${jsArg(a.id)})">
         <div class="poster-img-wrap">
-          <span class="badge-tl ${a.status === 'Ongoing' ? 'ongoing' : ''}">${escapeHtml(a.status || 'Completed')}</span>
+          <span class="badge-tl ${a.status === 'Ongoing' ? 'ongoing' : ''}">${escapeHtml(topBadge)}</span>
           <span class="badge-lang-tr">${escapeHtml(a.lang || 'Hindi dub')}</span>
           ${poster ? `<img src=\"${escapeHtml(poster)}\" loading="lazy" decoding="async" alt="${escapeHtml(a.title)}" onerror="if(this.dataset.fb)return;this.dataset.fb=1;this.src='data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='48%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='44' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='20'%3EPoster Unavailable%3C/text%3E%3C/svg%3E';" />` : `<img src=\"data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='47%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='42' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='18'%3EPoster Unavailable%3C/text%3E%3C/svg%3E\" loading=\"lazy\" decoding=\"async\" />`}
         </div>
@@ -2158,10 +2201,11 @@
     }
     grid.innerHTML = list.length ? list.map(a => {
       const poster = safeMediaUrl(a.poster, 'image');
+      const topBadge = getCardTopBadgeText(a);
       return `
       <div class="poster-card" onclick="launchPlayer(${jsArg(a.id)})">
         <div class="poster-img-wrap">
-          <span class="badge-tl ${a.status === 'Ongoing' ? 'ongoing' : ''}">${escapeHtml(a.status || 'Completed')}</span>
+          <span class="badge-tl ${a.status === 'Ongoing' ? 'ongoing' : ''}">${escapeHtml(topBadge)}</span>
           <span class="badge-lang-tr">${escapeHtml(a.lang || 'Hindi dub')}</span>
           ${poster ? `<img src=\"${escapeHtml(poster)}\" loading="lazy" decoding="async" alt="${escapeHtml(a.title)}" onerror="if(this.dataset.fb)return;this.dataset.fb=1;this.src='data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='48%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='44' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='20'%3EPoster Unavailable%3C/text%3E%3C/svg%3E';" />` : `<img src=\"data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='47%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='42' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='18'%3EPoster Unavailable%3C/text%3E%3C/svg%3E\" loading=\"lazy\" decoding=\"async\" />`}
         </div>
@@ -2213,7 +2257,7 @@
           ${poster ? `<img class="trend-poster" src="${escapeHtml(poster)}" alt="${escapeHtml(a.title)}" onerror="if(this.dataset.fb)return;this.dataset.fb=1;this.src='data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='48%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='44' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='20'%3EPoster Unavailable%3C/text%3E%3C/svg%3E';" />` : `<div class="trend-poster"></div>`}
           <div style="min-width:0;">
             <div style="font-weight:800; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(a.title)}</div>
-            <div style="font-size:11px; color:var(--muted); margin-top:2px;">${escapeHtml(a.status || 'Completed')} • ${escapeHtml(a.lang || 'Hindi dub')} • ${(Array.isArray(a.genres) ? a.genres.slice(0, 3).join(', ') : escapeHtml(a.mood || ''))}</div>
+            <div style="font-size:11px; color:var(--muted); margin-top:2px;">${escapeHtml(getCardTopBadgeText(a))} • ${escapeHtml(a.lang || 'Hindi dub')} • ${(Array.isArray(a.genres) ? a.genres.slice(0, 3).join(', ') : escapeHtml(a.mood || ''))}</div>
           </div>
         </div>
         <span style="color:var(--primary); font-weight:900; font-size:13px;">▶</span>
@@ -2628,9 +2672,14 @@
     }
     const wl = readJSON('m99_watchlist', []);
     document.getElementById('pWatchlistBtn').textContent = wl.includes(curAnime.id) ? '✓ My Watchlist' : '+ My Watchlist';
-    document.getElementById('pFullTitle').textContent = `${curAnime.title} • S${curSeason} Ep${curEp.num}: ${curEp.title || curAnime.title}`;
+    const curIsMovie = isMovieItem(curAnime, curEp);
+    document.getElementById('pFullTitle').textContent = curIsMovie
+      ? `${curAnime.title} • मूवी`
+      : `${curAnime.title} • एनिमे • S${curSeason} Ep${curEp.num}: ${curEp.title || curAnime.title}`;
     document.getElementById('pLangBadge').textContent = activeAudioLang;
-    document.getElementById('pSubText').textContent = `Season ${curSeason} • ${curEp.title || 'Episode'} • ${availLangs.join(' / ')}`;
+    document.getElementById('pSubText').textContent = curIsMovie
+      ? `मूवी • ${availLangs.join(' / ')}`
+      : `एनिमे • Season ${curSeason} • ${curEp.title || 'Episode'} • ${availLangs.join(' / ')}`;
 
     const vid = document.getElementById('mainVideo');
     const subtitleTrack = document.getElementById('mainSubtitleTrack');
@@ -3025,24 +3074,50 @@
 
   function hardStopVideoAudio(v) {
     videoSessionToken++;
-    const target = v || document.getElementById('mainVideo');
-    if (!target) return;
-    try {
-      target.pause();
-      target.muted = true;
-      target.volume = 0;
-      try { target.currentTime = 0; } catch (e) {}
-      target.removeAttribute('src');
-      target.src = '';
-      const srcNodes = target.querySelectorAll('source');
-      srcNodes.forEach(s => s.removeAttribute('src'));
-      target.load();
-    } catch (e) {}
+    const allVideos = [v || document.getElementById('mainVideo'), ...Array.from(document.querySelectorAll('video'))].filter(Boolean);
+    const uniqueVideos = [...new Set(allVideos)];
+    uniqueVideos.forEach(target => {
+      try {
+        target.muted = true;
+        target.volume = 0;
+        target.defaultMuted = true;
+        target.pause();
+        try { target.currentTime = 0; } catch (e) {}
+        const srcNodes = target.querySelectorAll('source');
+        srcNodes.forEach(s => {
+          try { s.removeAttribute('src'); s.remove(); } catch (e) {}
+        });
+        target.removeAttribute('src');
+        target.src = '';
+        target.load();
+      } catch (e) {}
+    });
+    const embF = document.getElementById('mainEmbedFrame');
+    if (embF) {
+      try {
+        embF.setAttribute('src', 'about:blank');
+        embF.src = 'about:blank';
+        embF.style.display = 'none';
+      } catch (e) {}
+    }
     if (pendingPlayPromise && typeof pendingPlayPromise.then === 'function') {
       pendingPlayPromise.then(() => {
-        try { target.pause(); target.muted = true; target.volume = 0; } catch (e) {}
+        uniqueVideos.forEach(target => {
+          try { target.pause(); target.muted = true; target.volume = 0; } catch (e) {}
+        });
       }).catch(() => {});
     }
+  }
+
+  function forceStopAllPlayerAudio() {
+    clearTimeout(ytControlsTimer);
+    clearTimeout(bufferRecoveryTimer);
+    stopAutoplay();
+    const v = document.getElementById('mainVideo');
+    hardStopVideoAudio(v);
+    pausedVideoOnTabSwitch = false;
+    const rBar = document.getElementById('resumeMiniBar');
+    if (rBar) rBar.style.display = 'none';
   }
 
   window.closePlayer = (fromPop = false) => {
@@ -3289,11 +3364,47 @@
     }
   }
 
+  const EXT_AD_STORAGE_KEY = 'm99_external_ad_session';
+
+  function syncAdTimerProgress() {
+    const saved = readJSON(EXT_AD_STORAGE_KEY, null);
+    if (!saved || !saved.startedAt) return false;
+    const totalSec = Math.max(3, Number(saved.requiredSeconds || cloudState.adConfig?.seconds || 15));
+    const elapsedSec = Math.floor((Date.now() - Number(saved.startedAt)) / 1000);
+    const timerEl = document.getElementById('adCountdownText');
+    const doneBtn = document.getElementById('adCompleteCloseBtn');
+    const startBtn = document.getElementById('adStartRunBtn');
+    const gate = document.getElementById('adGateOverlay');
+
+    if (elapsedSec >= totalSec) {
+      clearInterval(adCountdownInterval);
+      adCountdownInterval = null;
+      adTimerFinished = true;
+      localStorage.removeItem(EXT_AD_STORAGE_KEY);
+      if (startBtn) startBtn.style.display = 'none';
+      if (timerEl) {
+        timerEl.style.display = 'inline-block';
+        timerEl.textContent = `✅ ${totalSec}s पूरा! अब ❌ दबाएं`;
+      }
+      if (doneBtn) doneBtn.classList.add('visible');
+      return true;
+    } else {
+      const left = Math.max(1, totalSec - elapsedSec);
+      adTimerFinished = false;
+      if (doneBtn) doneBtn.classList.remove('visible');
+      if (gate && gate.style.display === 'flex' && timerEl) {
+        timerEl.style.display = 'inline-block';
+        timerEl.textContent = `⏱️ ${left} सेकंड और वेबसाइट पर रुकना बाकी है`;
+      }
+      return false;
+    }
+  }
+
   window.startSingleStepAd = () => {
-    if (adHasStartedRunning) return;
+    if (adHasStartedRunning && adCountdownInterval) return;
     adHasStartedRunning = true;
     adTimerFinished = false;
-    playUiSound('play');
+    playUiSound('ad');
 
     const cfg = cloudState.adConfig || {};
     const area = document.getElementById('adCustomRenderArea');
@@ -3307,12 +3418,13 @@
     const totalSec = Math.max(3, Number(cfg.seconds || 15));
     adTargetDurationSec = totalSec;
     adStartedAtTs = Date.now();
+    writeJSON(EXT_AD_STORAGE_KEY, { startedAt: adStartedAtTs, requiredSeconds: totalSec });
 
     const safeMp4 = safeMediaUrl(cfg.mp4Url, 'video');
     if (area) {
       area.innerHTML = `
         ${safeMp4 ? `<video class="ad-inside-video" src="${escapeHtml(safeMp4)}" autoplay playsinline muted loop></video>` : `<div style="font-size:13px; font-weight:800; color:#e2e8f0; padding:12px; background:rgba(255,255,255,0.04); border-radius:10px;">🎬 ${escapeHtml(cfg.headline || '1 Ad = 24 Hours Ad-Free • Watch Anime')}</div>`}
-        <div style="font-size:13px; font-weight:900; color:var(--green); margin-top:6px;">📢 ऐड चल रहा है...</div>
+        <div style="font-size:13px; font-weight:900; color:var(--green); margin-top:6px;">📢 वेबसाइट पर ${totalSec} सेकंड रुकें...</div>
       `;
     }
 
@@ -3324,34 +3436,41 @@
 
     clearInterval(adCountdownInterval);
     adCountdownInterval = setInterval(() => {
-      const elapsedSec = Math.floor((Date.now() - adStartedAtTs) / 1000);
-      const left = Math.max(0, totalSec - elapsedSec);
-      if (left <= 0) {
-        clearInterval(adCountdownInterval);
-        adCountdownInterval = null;
-        adTimerFinished = true;
-        if (timerEl) {
-          timerEl.style.display = 'inline-block';
-          timerEl.textContent = `✅ ${totalSec}s पूरा! अब ❌ दबाएं`;
-        }
-        if (doneBtn) doneBtn.classList.add('visible');
-      } else {
-        if (timerEl) {
-          timerEl.style.display = 'inline-block';
-          timerEl.textContent = `⏱️ ${left} / ${totalSec} सेकंड बाकी...`;
-        }
-      }
-    }, 250);
+      const done = syncAdTimerProgress();
+      if (done) clearInterval(adCountdownInterval);
+    }, 300);
   };
 
+  function handleReturnFromExternalAd() {
+    if (is24hAdPassValid()) {
+      localStorage.removeItem(EXT_AD_STORAGE_KEY);
+      evaluate24hAdPass();
+      return;
+    }
+    const saved = readJSON(EXT_AD_STORAGE_KEY, null);
+    if (!saved || !saved.startedAt) return;
+    const totalSec = Math.max(3, Number(saved.requiredSeconds || cloudState.adConfig?.seconds || 15));
+    const elapsedSec = Math.floor((Date.now() - Number(saved.startedAt)) / 1000);
+    if (elapsedSec >= totalSec) {
+      syncAdTimerProgress();
+    } else {
+      const rem = Math.max(1, totalSec - elapsedSec);
+      resetAdDueToEarlyReturn(`⚠️ अभी ${rem} सेकंड और वेबसाइट पर रुकना बाकी है!`);
+    }
+  }
+
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && adHasStartedRunning && !adTimerFinished && adWentToExternalSite) {
-      const elapsedSec = Math.floor((Date.now() - adStartedAtTs) / 1000);
-      if (elapsedSec < adTargetDurationSec) {
-        resetAdDueToEarlyReturn(`⚠️ ${adTargetDurationSec}s पूरे होने से पहले वापस आ गए! दोबारा देखें`);
-      }
+    if (!document.hidden) {
+      handleReturnFromExternalAd();
     }
   });
+  window.addEventListener('pageshow', () => {
+    handleReturnFromExternalAd();
+  });
+  window.addEventListener('focus', () => {
+    handleReturnFromExternalAd();
+  });
+  setTimeout(handleReturnFromExternalAd, 450);
 
   window.startAdPlaybackAndTimer = () => startSingleStepAd();
   window.triggerAdLinkVisit = () => startSingleStepAd();

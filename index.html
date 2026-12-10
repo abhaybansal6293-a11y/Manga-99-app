@@ -875,12 +875,12 @@
     </div>
   </div>
 
-  <!-- 1-Step Ad-Unlock & 24-Hour Ad-Free Gate Modal (Countdown & ❌ strictly inside/on top of the ad box) -->
+  <!-- External Chrome/Google Ad-Unlock & 24-Hour Ad-Free Gate Modal -->
   <div id="adGateOverlay">
     <div class="ad-gate-card">
       <div style="font-size:11px; font-weight:900; color:var(--gold); letter-spacing:1px;">MANGA 99 • 24-HOUR AD-FREE PASS</div>
       <div style="font-size:18px; font-weight:900; margin-top:6px;">1 Ad = 24 Hours Ad-Free • Watch Anime</div>
-      <div style="font-size:12px; color:var(--muted); margin-top:4px;">ऐड चलाएं — काउंटडाउन पूरा होने पर ऐड के ऊपर ❌ बटन आएगा।</div>
+      <div style="font-size:12px; color:var(--muted); margin-top:4px;">ऐड बाहर Chrome / Google वेबसाइट पर खुलेगा — सेकंड पूरे करके मोबाइल के ☰ (3-Lines) बटन से वापस ऐप में आएं।</div>
 
       <div class="ad-frame-box" id="adFrameBox" style="cursor:pointer;" onclick="startSingleStepAd()">
         <div class="ad-timer-pill" id="adCountdownText" style="display:none;">10s</div>
@@ -889,7 +889,7 @@
       </div>
 
       <div style="display:flex; gap:8px; justify-content:center; margin-top:14px;">
-        <button type="button" class="btn-orange" id="adStartRunBtn" style="padding:11px 20px; font-size:13px;" onclick="startSingleStepAd()">▶ ऐड चलाएं</button>
+        <button type="button" class="btn-orange" id="adStartRunBtn" style="padding:11px 20px; font-size:13px;" onclick="startSingleStepAd()">🌐 Chrome / Google पर ऐड खोलें</button>
       </div>
     </div>
   </div>
@@ -1666,6 +1666,36 @@
     };
   }
 
+  const FALLBACK_POSTER_SVG = "data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%231b1f2c'/%3E%3Cstop offset='100%25' stop-color='%230d0f15'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='400' height='600' fill='url(%23g)'/%3E%3Crect x='24' y='24' width='352' height='552' rx='18' fill='none' stroke='%23ff5e00' stroke-opacity='0.35' stroke-width='2'/%3E%3Ctext x='50%25' y='46%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='44' font-weight='900'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23cbd5e1' font-family='sans-serif' font-size='18' font-weight='700'%3EANIME %26 MOVIE%3C/text%3E%3C/svg%3E";
+
+  window.handlePosterImgError = (img) => {
+    if (!img) return;
+    const orig = img.dataset.origSrc || img.getAttribute('src') || '';
+    const retries = Number(img.dataset.retryCount || '0');
+    if (orig && retries < 2 && orig.startsWith('http')) {
+      img.dataset.retryCount = String(retries + 1);
+      setTimeout(() => {
+        if (!img.isConnected) return;
+        const sep = orig.includes('?') ? '&' : '?';
+        img.src = orig + sep + '_r=' + (retries + 1);
+      }, (retries + 1) * 1400);
+      return;
+    }
+    if (img.src !== FALLBACK_POSTER_SVG) {
+      img.onerror = null;
+      img.src = FALLBACK_POSTER_SVG;
+    }
+  };
+
+  function renderPosterImgTag(posterUrl, titleText, extraStyle = '') {
+    const clean = safeMediaUrl(posterUrl, 'image');
+    const styleAttr = extraStyle ? ` style="${extraStyle}"` : '';
+    if (!clean) {
+      return `<img src="${FALLBACK_POSTER_SVG}"${styleAttr} loading="lazy" decoding="async" alt="${escapeHtml(titleText)}" />`;
+    }
+    return `<img src="${escapeHtml(clean)}" data-orig-src="${escapeHtml(clean)}"${styleAttr} loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="${escapeHtml(titleText)}" onerror="handlePosterImgError(this)" />`;
+  }
+
   const initialCached = readJSON('m99_fb_cache', null);
   if (initialCached) {
     normalizeFirebaseData(initialCached);
@@ -1860,6 +1890,26 @@
   };
 
   const SESSION_SHUFFLE_SEED = Math.floor(Math.random() * 999999) + 1;
+  function getSeriesLatestTimestamp(a) {
+    let maxTs = 0;
+    (a?.episodes || []).forEach(ep => {
+      const ts = Number(ep.createdAt || 0);
+      if (ts > maxTs) maxTs = ts;
+    });
+    if (!maxTs && a?.id && String(a.id).startsWith('anm_')) {
+      const parsed = Number(String(a.id).split('_')[1] || 0);
+      if (Number.isFinite(parsed)) maxTs = parsed;
+    }
+    return maxTs;
+  }
+
+  // मुख्य स्क्रीन पर केवल नवीनतम 24 एनिमे (20 से 25 की सीमा) दिखेंगे; पुराने एनिमे अपने आप केवल सर्च करने पर दिखेंगे
+  function getActiveHomePool(limit = 24) {
+    const all = [...(cloudState.animeList || [])];
+    all.sort((a, b) => getSeriesLatestTimestamp(b) - getSeriesLatestTimestamp(a));
+    return all.slice(0, limit);
+  }
+
   function getSessionShuffledList(list) {
     const arr = [...(list || [])];
     let seed = SESSION_SHUFFLE_SEED;
@@ -1903,7 +1953,7 @@
     const row = document.getElementById('continueWatchingRow');
     if (!wrap || !row) return;
     const progress = readJSON('m99_progress', {});
-    const list = cloudState.animeList || [];
+    const list = getActiveHomePool(24);
     const items = [];
     for (const [k, p] of Object.entries(progress)) {
       if (!p || Number(p.time) < 5) continue;
@@ -1990,7 +2040,7 @@
   }
 
   function renderHeroBanner() {
-    heroBannerList = getSessionShuffledList(cloudState.animeList || []).slice(0, 6);
+    heroBannerList = getActiveHomePool(24).slice(0, 5);
     const wl = readJSON('m99_watchlist', []);
     const heroBox = document.getElementById('heroContainer');
     clearInterval(heroAutoTimer);
@@ -2010,7 +2060,7 @@
           const active = idx === heroSlideIdx;
           return `
             <div class="hero-slide-layer" id="heroSlide_${idx}" style="opacity:${active ? '1' : '0'}; pointer-events:${active ? 'auto' : 'none'};">
-              ${poster ? `<img src=\"${escapeHtml(poster)}\" alt="${escapeHtml(top.title)}" />` : `<img src=\"data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='47%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='42' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='18'%3EPoster Unavailable%3C/text%3E%3C/svg%3E\" loading=\"lazy\" decoding=\"async\" />`}
+              ${renderPosterImgTag(top.poster, top.title)}
               <div class="hero-grad">
                 <span class="trending-tag">TRENDING ★ ${idx + 1}</span>
                 <div class="hero-title">${escapeHtml(top.title)}</div>
@@ -2080,7 +2130,7 @@
   }
 
   function renderLatestUnique() {
-    const list = cloudState.animeList || [];
+    const list = getActiveHomePool(24);
     const latestPerSeries = [];
 
     list.forEach(a => {
@@ -2098,7 +2148,7 @@
     });
 
     latestPerSeries.sort((x, y) => y.ts - x.ts);
-    document.getElementById('latestRow').innerHTML = latestPerSeries.slice(0, 12).map(it => {
+    document.getElementById('latestRow').innerHTML = latestPerSeries.slice(0, 10).map(it => {
       const poster = safeMediaUrl(it.a.poster, 'image');
       const epSummaryBadge = getCardTopBadgeText(it.a, it.latestEp);
       return `
@@ -2106,7 +2156,7 @@
         <div class="poster-img-wrap">
           <span class="badge-tl">${escapeHtml(epSummaryBadge)}</span>
           <span class="badge-lang-tr">${escapeHtml(it.latestEp.lang || it.a.lang || 'Hindi dub')}</span>
-          ${poster ? `<img src=\"${escapeHtml(poster)}\" loading="lazy" decoding="async" alt="${escapeHtml(it.a.title)}" onerror="if(this.dataset.fb)return;this.dataset.fb=1;this.src='data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='48%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='44' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='20'%3EPoster Unavailable%3C/text%3E%3C/svg%3E';" />` : `<img src=\"data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='47%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='42' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='18'%3EPoster Unavailable%3C/text%3E%3C/svg%3E\" loading=\"lazy\" decoding=\"async\" />`}
+          ${renderPosterImgTag(it.a.poster, it.a.title)}
         </div>
         <div class="poster-title">${escapeHtml(it.a.title)}</div>
         
@@ -2122,7 +2172,7 @@
         <div class="poster-img-wrap">
           <span class="badge-tl ${a.status === 'Ongoing' ? 'ongoing' : ''}">${escapeHtml(topBadge)}</span>
           <span class="badge-lang-tr">${escapeHtml(a.lang || 'Hindi dub')}</span>
-          ${poster ? `<img src=\"${escapeHtml(poster)}\" loading="lazy" decoding="async" alt="${escapeHtml(a.title)}" onerror="if(this.dataset.fb)return;this.dataset.fb=1;this.src='data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='48%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='44' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='20'%3EPoster Unavailable%3C/text%3E%3C/svg%3E';" />` : `<img src=\"data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='47%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='42' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='18'%3EPoster Unavailable%3C/text%3E%3C/svg%3E\" loading=\"lazy\" decoding=\"async\" />`}
+          ${renderPosterImgTag(a.poster, a.title)}
         </div>
         <div class="poster-title">${escapeHtml(a.title)}</div>
         
@@ -2130,10 +2180,10 @@
   }
 
   function renderCrunchyrollRows() {
-    const shuffled = getSessionShuffledList(cloudState.animeList || []);
+    const homePool = getActiveHomePool(24);
     const topPicksEl = document.getElementById('topPicksRow');
     if (topPicksEl) {
-      topPicksEl.innerHTML = shuffled.slice(0, 14).map(buildHorizontalPosterCard).join('');
+      topPicksEl.innerHTML = homePool.slice(0, 8).map(buildHorizontalPosterCard).join('');
     }
     const genreWrap = document.getElementById('crunchyGenreRows');
     if (!genreWrap) return;
@@ -2145,7 +2195,7 @@
       { key: 'कॉमेडी', label: '😂 कॉमेडी (Comedy)' }
     ];
     genreWrap.innerHTML = genres.map(g => {
-      const items = shuffled.filter(a => (Array.isArray(a.genres) && a.genres.includes(g.key)) || (a.mood || '') === g.key);
+      const items = homePool.filter(a => (Array.isArray(a.genres) && a.genres.includes(g.key)) || (a.mood || '') === g.key).slice(0, 8);
       if (!items.length) return '';
       return `
         <div class="sec-head"><div class="sec-title">${g.label}</div></div>
@@ -2157,7 +2207,7 @@
   let activeHistoryGenre = 'ALL';
 
   function renderRecommended() {
-    let list = getSessionShuffledList(cloudState.animeList || []);
+    let list = getActiveHomePool(24);
     if (activeFilter !== 'ALL') {
       list = list.filter(a => {
         const gList = Array.isArray(a.genres) && a.genres.length ? a.genres : [a.mood || ''];
@@ -2172,7 +2222,7 @@
         <div class="poster-img-wrap">
           <span class="badge-tl ${a.status === 'Ongoing' ? 'ongoing' : ''}">${escapeHtml(topBadge)}</span>
           <span class="badge-lang-tr">${escapeHtml(a.lang || 'Hindi dub')}</span>
-          ${poster ? `<img src=\"${escapeHtml(poster)}\" loading="lazy" decoding="async" alt="${escapeHtml(a.title)}" onerror="if(this.dataset.fb)return;this.dataset.fb=1;this.src='data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='48%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='44' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='20'%3EPoster Unavailable%3C/text%3E%3C/svg%3E';" />` : `<img src=\"data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='47%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='42' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='18'%3EPoster Unavailable%3C/text%3E%3C/svg%3E\" loading=\"lazy\" decoding=\"async\" />`}
+          ${renderPosterImgTag(a.poster, a.title)}
         </div>
         <div class="poster-title">${escapeHtml(a.title)}</div>
         
@@ -2209,7 +2259,7 @@
         <div class="poster-img-wrap">
           <span class="badge-tl ${a.status === 'Ongoing' ? 'ongoing' : ''}">${escapeHtml(topBadge)}</span>
           <span class="badge-lang-tr">${escapeHtml(a.lang || 'Hindi dub')}</span>
-          ${poster ? `<img src=\"${escapeHtml(poster)}\" loading="lazy" decoding="async" alt="${escapeHtml(a.title)}" onerror="if(this.dataset.fb)return;this.dataset.fb=1;this.src='data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='48%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='44' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='20'%3EPoster Unavailable%3C/text%3E%3C/svg%3E';" />` : `<img src=\"data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='47%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='42' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='18'%3EPoster Unavailable%3C/text%3E%3C/svg%3E\" loading=\"lazy\" decoding=\"async\" />`}
+          ${renderPosterImgTag(a.poster, a.title)}
         </div>
         <div class="poster-title">${escapeHtml(a.title)}</div>
         
@@ -2246,17 +2296,20 @@
 
   window.renderSearch = () => {
     const q = (document.getElementById('searchInp').value || '').toLowerCase().trim();
-    const list = (cloudState.animeList || []).filter(a => {
-      const gText = (Array.isArray(a.genres) ? a.genres.join(' ') : (a.mood || '')).toLowerCase();
-      return !q || (a.title || '').toLowerCase().includes(q) || gText.includes(q) || (a.lang || '').toLowerCase().includes(q);
-    });
-    document.getElementById('trendingSearchList').innerHTML = list.map((a, i) => {
+    const allSorted = [...(cloudState.animeList || [])].sort((a, b) => (Number(b.views || 0) - Number(a.views || 0)) || (getSeriesLatestTimestamp(b) - getSeriesLatestTimestamp(a)));
+    const list = q
+      ? allSorted.filter(a => {
+          const gText = (Array.isArray(a.genres) ? a.genres.join(' ') : (a.mood || '')).toLowerCase();
+          return (a.title || '').toLowerCase().includes(q) || gText.includes(q) || (a.lang || '').toLowerCase().includes(q);
+        })
+      : allSorted.slice(0, 10);
+    document.getElementById('trendingSearchList').innerHTML = list.length ? list.map((a, i) => {
       const poster = safeMediaUrl(a.poster, 'image');
       return `
       <div class="trend-item" onclick="saveRecentSearch(${jsArg(a.title)}); launchPlayer(${jsArg(a.id)})">
         <div class="trend-left">
           <span class="trend-num">${i + 1}</span>
-          ${poster ? `<img class="trend-poster" src="${escapeHtml(poster)}" alt="${escapeHtml(a.title)}" onerror="if(this.dataset.fb)return;this.dataset.fb=1;this.src='data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='48%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='44' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='20'%3EPoster Unavailable%3C/text%3E%3C/svg%3E';" />` : `<div class="trend-poster"></div>`}
+          <img class="trend-poster" src="${escapeHtml(poster || FALLBACK_POSTER_SVG)}" data-orig-src="${escapeHtml(poster)}" referrerpolicy="no-referrer" alt="${escapeHtml(a.title)}" onerror="handlePosterImgError(this)" />
           <div style="min-width:0;">
             <div style="font-weight:800; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(a.title)}</div>
             <div style="font-size:11px; color:var(--muted); margin-top:2px;">${escapeHtml(getCardTopBadgeText(a))} • ${escapeHtml(a.lang || 'Hindi dub')} • ${(Array.isArray(a.genres) ? a.genres.slice(0, 3).join(', ') : escapeHtml(a.mood || ''))}</div>
@@ -2264,7 +2317,7 @@
         </div>
         <span style="color:var(--primary); font-weight:900; font-size:13px;">▶</span>
       </div>`;
-    }).join('');
+    }).join('') : `<div style="text-align:center; color:var(--muted); font-size:12px; padding:16px;">कोई एनिमे नहीं मिला।</div>`;
     const rec = readJSON('m99_recent_searches', []);
     document.getElementById('recentSearchesBox').innerHTML = rec.length ? rec.map(r => `<button type="button" class="p-pill" style="display:inline-block; margin:3px;" onclick="document.getElementById('searchInp').value=${jsArg(r)}; renderSearch();">${escapeHtml(r)}</button>`).join('') : 'कोई हाल की खोज नहीं है';
   };
@@ -2732,7 +2785,7 @@
     const sim = (cloudState.animeList || []).filter(x => x.id !== curAnime.id);
     document.getElementById('similarRow').innerHTML = sim.map(item => {
       const poster = safeMediaUrl(item.poster, 'image');
-      return `<div class="poster-card h-item" onclick="launchPlayer(${jsArg(item.id)})"><div class="poster-img-wrap">${poster ? `<img src="${escapeHtml(poster)}" loading="lazy" decoding="async" onerror="if(this.dataset.fb)return;this.dataset.fb=1;this.src='data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='47%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='42' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='18'%3EPoster Unavailable%3C/text%3E%3C/svg%3E';" />` : `<img src="data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='47%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='42' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='18'%3EPoster Unavailable%3C/text%3E%3C/svg%3E" loading="lazy" decoding="async" />`}</div><div class="poster-title">${escapeHtml(item.title)}</div></div>`;
+      return `<div class="poster-card h-item" onclick="launchPlayer(${jsArg(item.id)})"><div class="poster-img-wrap">${renderPosterImgTag(item.poster, item.title)}</div><div class="poster-title">${escapeHtml(item.title)}</div></div>`;
     }).join('');
 
     if (curAnime.id !== 'trailer' && curAnime.id !== 'offline') {
@@ -3087,6 +3140,7 @@
         target.muted = true;
         target.volume = 0;
         target.defaultMuted = true;
+        target.autoplay = false;
         target.pause();
         try { target.currentTime = 0; } catch (e) {}
         const srcNodes = target.querySelectorAll('source');
@@ -3106,6 +3160,24 @@
         embF.style.display = 'none';
       } catch (e) {}
     }
+    // Mobile WebView/Chrome delayed audio buffer killer (runs multiple sweeps after closing)
+    [60, 220, 600].forEach(delay => {
+      setTimeout(() => {
+        if (document.getElementById('playerScreen')?.style.display === 'flex' && !document.hidden) return;
+        uniqueVideos.forEach(target => {
+          try {
+            target.muted = true;
+            target.volume = 0;
+            target.pause();
+            if (target.getAttribute('src')) {
+              target.removeAttribute('src');
+              target.src = '';
+              target.load();
+            }
+          } catch (e) {}
+        });
+      }, delay);
+    });
     if (pendingPlayPromise && typeof pendingPlayPromise.then === 'function') {
       pendingPlayPromise.then(() => {
         uniqueVideos.forEach(target => {
@@ -3223,7 +3295,7 @@
     document.getElementById('watchlistCountLabel').textContent = `${savedList.length} Saved`;
     document.getElementById('profileWatchlistRow').innerHTML = savedList.length ? savedList.map(a => {
       const poster = safeMediaUrl(a.poster, 'image');
-      return `<div class="poster-card h-item" onclick="launchPlayer(${jsArg(a.id)})"><div class="poster-img-wrap"><span class="badge-saved">❤️ Saved</span>${poster ? `<img src="${escapeHtml(poster)}" loading="lazy" decoding="async" onerror="if(this.dataset.fb)return;this.dataset.fb=1;this.src='data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='47%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='42' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='18'%3EPoster Unavailable%3C/text%3E%3C/svg%3E';" />` : `<img src="data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='47%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='42' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='18'%3EPoster Unavailable%3C/text%3E%3C/svg%3E" loading="lazy" decoding="async" />`}</div><div class="poster-title">${escapeHtml(a.title)}</div></div>`;
+      return `<div class="poster-card h-item" onclick="launchPlayer(${jsArg(a.id)})"><div class="poster-img-wrap"><span class="badge-saved">❤️ Saved</span>${renderPosterImgTag(a.poster, a.title)}</div><div class="poster-title">${escapeHtml(a.title)}</div></div>`;
     }).join('') : `<div style="font-size:12px; color:var(--muted); padding:6px 0;">अभी My Watchlist खाली है</div>`;
   }
   window.saveProfileName = () => { const n = (document.getElementById('renameInp').value || '').trim(); if (!n) return; playUiSound('like'); userName = n; localStorage.setItem('m99_username', n); document.getElementById('renameInp').value = ''; refreshProfile(); };
@@ -3270,8 +3342,8 @@
   };
   window.sendAnimeRequest = async () => { const inp = document.getElementById('reqAnimeInp'), t = (inp.value || '').trim(); if (!t) return; playUiSound('like'); cloudState.requests.unshift({ user: userName, title: t }); inp.value = ''; await saveCloudData(); };
 
-  // 1-Step Ad-Unlock & 24-Hour Ad-Free Pass System
-  // (ऐड चलने पर ऐड के अंदर 10 सेकंड काउंटडाउन चलेगा, खत्म होने पर ऐड के ऊपर ❌ आएगा और ❌ दबाने पर बिना रिफ्रेश 24 घंटे का पास खुलेगा)
+  // External Chrome/Google Ad-Unlock & 24-Hour Ad-Free Pass System
+  // (ऐड बाहर Chrome/Google वेबसाइट पर खुलेगा — ऐप के अंदर कोई वीडियो/भारी ऐड नहीं चलेगा; सेकंड पूरे होने पर ☰ 3-Lines से वापस आते ही 24 घंटे का पास खुल जाएगा)
   let adCountdownInterval = null;
   let adTimerFinished = false;
   let adHasStartedRunning = false;
@@ -3303,24 +3375,20 @@
     }
   }
 
-  function renderAdContentInsideBox(cfg, totalSec) {
+  function renderExternalAdGuideInsideBox(cfg, totalSec, elapsedSec = 0) {
     const area = document.getElementById('adCustomRenderArea');
     if (!area) return;
-    const safeMp4 = safeMediaUrl(cfg.mp4Url, 'video');
-    const safeLink = safeMediaUrl(cfg.directUrl, 'video');
-    if (safeMp4) {
-      area.innerHTML = `
-        <video class="ad-inside-video" src="${escapeHtml(safeMp4)}" autoplay playsinline muted loop onerror="this.style.display='none'"></video>
-        ${safeLink ? `<div style="font-size:11px; color:var(--gold); font-weight:800; margin-top:5px;">🔗 स्पॉन्सर्ड लिंक खुला है</div>` : ''}
-      `;
-    } else {
-      area.innerHTML = `
-        <div style="padding:14px 10px; background:linear-gradient(135deg, rgba(255,94,0,0.22), rgba(255,193,7,0.14)); border-radius:10px; border:1px solid rgba(255,255,255,0.12);">
-          <div style="font-size:14px; font-weight:900; color:#fff;">🎬 ${escapeHtml(cfg.headline || '1 Ad = 24 Hours Ad-Free • Watch Anime')}</div>
-          <div style="font-size:11px; color:var(--green); font-weight:800; margin-top:6px;">${safeLink ? '🌐 ऐड वेबसाइट खुली है — समय पूरा होने पर ऊपर ❌ दबाएं' : `⏱️ ${totalSec} सेकंड बाद ऊपर ❌ बटन आ जाएगा`}</div>
+    const left = Math.max(0, totalSec - elapsedSec);
+    area.innerHTML = `
+      <div style="padding:14px 12px; background:linear-gradient(135deg, rgba(255,94,0,0.20), rgba(59,130,246,0.14)); border-radius:12px; border:1px solid rgba(255,255,255,0.12);">
+        <div style="font-size:14px; font-weight:900; color:#fff;">🌐 बाहर Chrome / Google वेबसाइट पर ऐड खुला है</div>
+        <div style="font-size:12px; color:var(--gold); font-weight:800; margin-top:7px;">
+          ${left > 0
+            ? `⏱️ वेबसाइट पर ${left} सेकंड रुकें, फिर मोबाइल के ☰ (3-Lines) से वापस ऐप में आएं`
+            : `✅ समय पूरा हो गया! 24 घंटे का फ़्री पास खुल रहा है...`}
         </div>
-      `;
-    }
+      </div>
+    `;
   }
 
   window.openAdGateModal = (isPreview = false) => {
@@ -3344,7 +3412,7 @@
     if (startBtn) {
       startBtn.style.display = 'inline-flex';
       startBtn.disabled = false;
-      startBtn.textContent = '▶ ऐड चलाएं';
+      startBtn.textContent = '🌐 Chrome / Google पर ऐड खोलें';
     }
 
     const bbHead = document.getElementById('bigBannerHeadline');
@@ -3352,154 +3420,21 @@
 
     area.innerHTML = `
       <div style="font-size:15px; font-weight:900; color:#fff;">${escapeHtml(cfg.headline || '1 Ad = 24 Hours Ad-Free • Watch Anime')}</div>
-      <div style="font-size:11px; color:var(--gold); margin-top:6px; font-weight:800;">👇 "▶ ऐड चलाएं" दबाएं — काउंटडाउन खत्म होने पर यहीं ऊपर ❌ आएगा</div>
+      <div style="font-size:11px; color:var(--gold); margin-top:6px; font-weight:800;">👇 बटन दबाने पर ऐड बाहर Chrome / Google में खुलेगा</div>
     `;
 
     gate.style.display = 'flex';
   };
 
-  function syncAdTimerProgress() {
-    const saved = readJSON(EXT_AD_STORAGE_KEY, null);
-    if (!saved || !saved.startedAt) return false;
-    const totalSec = Math.max(3, Number(saved.requiredSeconds || cloudState.adConfig?.seconds || 10));
-    const elapsedSec = Math.floor((Date.now() - Number(saved.startedAt)) / 1000);
-    const timerEl = document.getElementById('adCountdownText');
-    const doneBtn = document.getElementById('adCompleteCloseBtn');
-    const startBtn = document.getElementById('adStartRunBtn');
-
-    if (elapsedSec >= totalSec) {
-      clearInterval(adCountdownInterval);
-      adCountdownInterval = null;
-      adTimerFinished = true;
-      if (startBtn) startBtn.style.display = 'none';
-      if (timerEl) timerEl.style.display = 'none';
-      if (doneBtn) doneBtn.classList.add('visible');
-      return true;
-    } else {
-      const left = Math.max(1, totalSec - elapsedSec);
-      adTimerFinished = false;
-      if (doneBtn) doneBtn.classList.remove('visible');
-      if (startBtn) startBtn.style.display = 'none';
-      if (timerEl) {
-        timerEl.style.display = 'inline-flex';
-        timerEl.textContent = `${left}s`;
-      }
-      return false;
-    }
-  }
-
-  window.startSingleStepAd = () => {
-    if (adTimerFinished) return;
-    if (adHasStartedRunning && adCountdownInterval) return;
-    adHasStartedRunning = true;
-    adTimerFinished = false;
-    playUiSound('ad');
-
-    const cfg = cloudState.adConfig || {};
-    const timerEl = document.getElementById('adCountdownText');
-    const startBtn = document.getElementById('adStartRunBtn');
-    const doneBtn = document.getElementById('adCompleteCloseBtn');
-
-    if (startBtn) startBtn.style.display = 'none';
-    if (doneBtn) doneBtn.classList.remove('visible');
-
-    const totalSec = Math.max(3, Number(cfg.seconds || 10));
-    const existingSaved = readJSON(EXT_AD_STORAGE_KEY, null);
-    const startedAtTs = (existingSaved && existingSaved.startedAt) ? Number(existingSaved.startedAt) : Date.now();
-    writeJSON(EXT_AD_STORAGE_KEY, {
-      startedAt: startedAtTs,
-      requiredSeconds: totalSec,
-      isPreview: adIsPreviewMode,
-      animeId: pendingUnlockAnimeId || '',
-      epIdx: pendingUnlockEpIdx
-    });
-
-    renderAdContentInsideBox(cfg, totalSec);
-
-    if (timerEl) {
-      timerEl.style.display = 'inline-flex';
-      timerEl.textContent = `${totalSec}s`;
-    }
-
-    const safeLink = safeMediaUrl(cfg.directUrl, 'video');
-    if (safeLink && (!existingSaved || !existingSaved.startedAt)) {
-      try { window.open(safeLink, '_blank', 'noopener,noreferrer'); } catch (e) {}
-    }
-
-    clearInterval(adCountdownInterval);
-    syncAdTimerProgress();
-    adCountdownInterval = setInterval(() => {
-      const done = syncAdTimerProgress();
-      if (done) clearInterval(adCountdownInterval);
-    }, 250);
-  };
-
-  function restoreActiveAdSessionOnResume() {
-    if (is24hAdPassValid() && !adIsPreviewMode) {
-      localStorage.removeItem(EXT_AD_STORAGE_KEY);
-      evaluate24hAdPass();
-      return;
-    }
-    const saved = readJSON(EXT_AD_STORAGE_KEY, null);
-    if (!saved || !saved.startedAt) return;
-
-    // यदि ब्राउज़र ने टैब को मेमोरी से रीलोड भी कर दिया हो, तो स्प्लैश स्क्रीन तुरंत हटाकर सीधे ऐड बॉक्स व ❌ बटन दिखाएं
-    const sp = document.getElementById('splashScreen');
-    if (sp && sp.style.display !== 'none') {
-      sp.style.display = 'none';
-    }
-
-    if (saved.animeId) pendingUnlockAnimeId = saved.animeId;
-    if (saved.epIdx !== undefined && saved.epIdx !== null) pendingUnlockEpIdx = saved.epIdx;
-    adIsPreviewMode = Boolean(saved.isPreview);
-    adHasStartedRunning = true;
-
-    const gate = document.getElementById('adGateOverlay');
-    if (gate) gate.style.display = 'flex';
-    const totalSec = Math.max(3, Number(saved.requiredSeconds || cloudState.adConfig?.seconds || 10));
-    renderAdContentInsideBox(cloudState.adConfig || {}, totalSec);
-
-    const done = syncAdTimerProgress();
-    if (!done) {
-      clearInterval(adCountdownInterval);
-      adCountdownInterval = setInterval(() => {
-        if (syncAdTimerProgress()) clearInterval(adCountdownInterval);
-      }, 250);
-    }
-  }
-
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) {
-      restoreActiveAdSessionOnResume();
-    }
-  });
-  window.addEventListener('pageshow', () => {
-    restoreActiveAdSessionOnResume();
-  });
-  window.addEventListener('focus', () => {
-    restoreActiveAdSessionOnResume();
-  });
-  // पेज खुलते ही तुरंत चेक करें ताकि वापस आने पर कभी भी शुरू से लोडिंग स्क्रीन या रीसेट न हो
-  restoreActiveAdSessionOnResume();
-
-  window.startAdPlaybackAndTimer = () => startSingleStepAd();
-  window.triggerAdLinkVisit = () => startSingleStepAd();
-
-  window.complete24hAdPass = (ev) => {
-    if (ev) {
-      ev.preventDefault();
-      ev.stopPropagation();
-    }
-    if (!adTimerFinished && !adminOpen) return;
-    playUiSound('play');
+  function grant24hPassImmediately(isPreview) {
     clearInterval(adCountdownInterval);
     adCountdownInterval = null;
     adHasStartedRunning = false;
-    adTimerFinished = false;
+    adTimerFinished = true;
     localStorage.removeItem(EXT_AD_STORAGE_KEY);
 
     const hours = Math.max(1, Number(cloudState.adConfig?.freeHours || 24));
-    if (!adIsPreviewMode) {
+    if (!isPreview) {
       localStorage.setItem('m99_adfree_until', String(Date.now() + hours * 3600 * 1000));
     }
     adIsPreviewMode = false;
@@ -3518,8 +3453,140 @@
       const targetEp = pendingUnlockEpIdx;
       pendingUnlockAnimeId = null;
       pendingUnlockEpIdx = null;
-      setTimeout(() => launchPlayer(targetId, targetEp), 60);
+      setTimeout(() => launchPlayer(targetId, targetEp), 80);
     }
+  }
+
+  function syncAdTimerProgress() {
+    const saved = readJSON(EXT_AD_STORAGE_KEY, null);
+    if (!saved || !saved.startedAt) return false;
+    const totalSec = Math.max(3, Number(saved.requiredSeconds || cloudState.adConfig?.seconds || 10));
+    const elapsedSec = Math.floor((Date.now() - Number(saved.startedAt)) / 1000);
+    const timerEl = document.getElementById('adCountdownText');
+    const doneBtn = document.getElementById('adCompleteCloseBtn');
+    const startBtn = document.getElementById('adStartRunBtn');
+
+    if (elapsedSec >= totalSec) {
+      adTimerFinished = true;
+      if (startBtn) startBtn.style.display = 'none';
+      if (timerEl) timerEl.style.display = 'none';
+      if (doneBtn) doneBtn.classList.add('visible');
+      renderExternalAdGuideInsideBox(cloudState.adConfig || {}, totalSec, elapsedSec);
+      // जब यूज़र 3-Lines से वापस ऐप में आ चुका है और समय पूरा हो गया है, तो तुरंत 24 घंटे का पास खोल दें
+      if (!document.hidden) {
+        grant24hPassImmediately(Boolean(saved.isPreview));
+      }
+      return true;
+    } else {
+      const left = Math.max(1, totalSec - elapsedSec);
+      adTimerFinished = false;
+      if (doneBtn) doneBtn.classList.remove('visible');
+      if (startBtn) {
+        startBtn.style.display = 'inline-flex';
+        startBtn.textContent = '🌐 दोबारा Chrome / Google पर जाएं';
+      }
+      if (timerEl) {
+        timerEl.style.display = 'inline-flex';
+        timerEl.textContent = `${left}s`;
+      }
+      renderExternalAdGuideInsideBox(cloudState.adConfig || {}, totalSec, elapsedSec);
+      return false;
+    }
+  }
+
+  window.startSingleStepAd = () => {
+    playUiSound('ad');
+    const cfg = cloudState.adConfig || {};
+    const totalSec = Math.max(3, Number(cfg.seconds || 10));
+    const existingSaved = readJSON(EXT_AD_STORAGE_KEY, null);
+    const startedAtTs = (existingSaved && existingSaved.startedAt) ? Number(existingSaved.startedAt) : Date.now();
+
+    adHasStartedRunning = true;
+    adTimerFinished = false;
+
+    writeJSON(EXT_AD_STORAGE_KEY, {
+      startedAt: startedAtTs,
+      requiredSeconds: totalSec,
+      isPreview: adIsPreviewMode,
+      animeId: pendingUnlockAnimeId || '',
+      epIdx: pendingUnlockEpIdx
+    });
+
+    renderExternalAdGuideInsideBox(cfg, totalSec, Math.floor((Date.now() - startedAtTs) / 1000));
+
+    // बाहर Chrome / Google वेबसाइट खोलें (यदि एडमिन ने लिंक नहीं डाला है तो Google खोज पेज खुलेगा ताकि कभी खाली न रहे)
+    const externalUrl = safeMediaUrl(cfg.directUrl, 'video') || safeMediaUrl(cfg.mp4Url, 'video') || 'https://www.google.com';
+    try {
+      const win = window.open(externalUrl, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        // पॉपअप ब्लॉक होने की स्थिति में सेशन सेव रखकर बाहर नेविगेट करें ताकि 3-Lines से लौटने पर पास खुल जाए
+        location.assign(externalUrl);
+        return;
+      }
+    } catch (e) {}
+
+    clearInterval(adCountdownInterval);
+    adCountdownInterval = setInterval(() => {
+      if (syncAdTimerProgress()) clearInterval(adCountdownInterval);
+    }, 350);
+  };
+
+  function restoreActiveAdSessionOnResume() {
+    if (is24hAdPassValid() && !adIsPreviewMode) {
+      localStorage.removeItem(EXT_AD_STORAGE_KEY);
+      evaluate24hAdPass();
+      return;
+    }
+    const saved = readJSON(EXT_AD_STORAGE_KEY, null);
+    if (!saved || !saved.startedAt) return;
+
+    // यदि 3-Lines से लौटने पर ब्राउज़र ने टैब को रीलोड किया हो, तो स्प्लैश स्क्रीन तुरंत हटाएं ताकि शुरू से लोडिंग न दिखे
+    const sp = document.getElementById('splashScreen');
+    if (sp && sp.style.display !== 'none') {
+      sp.style.display = 'none';
+    }
+
+    if (saved.animeId) pendingUnlockAnimeId = saved.animeId;
+    if (saved.epIdx !== undefined && saved.epIdx !== null) pendingUnlockEpIdx = saved.epIdx;
+    adIsPreviewMode = Boolean(saved.isPreview);
+    adHasStartedRunning = true;
+
+    const gate = document.getElementById('adGateOverlay');
+    if (gate) gate.style.display = 'flex';
+
+    const done = syncAdTimerProgress();
+    if (!done) {
+      clearInterval(adCountdownInterval);
+      adCountdownInterval = setInterval(() => {
+        if (syncAdTimerProgress()) clearInterval(adCountdownInterval);
+      }, 350);
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      restoreActiveAdSessionOnResume();
+    }
+  });
+  window.addEventListener('pageshow', () => {
+    restoreActiveAdSessionOnResume();
+  });
+  window.addEventListener('focus', () => {
+    restoreActiveAdSessionOnResume();
+  });
+  restoreActiveAdSessionOnResume();
+
+  window.startAdPlaybackAndTimer = () => startSingleStepAd();
+  window.triggerAdLinkVisit = () => startSingleStepAd();
+
+  window.complete24hAdPass = (ev) => {
+    if (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+    }
+    if (!adTimerFinished && !adminOpen) return;
+    playUiSound('play');
+    grant24hPassImmediately(adIsPreviewMode);
   };
 
   // एडमिन पैनल (प्रोमो कोड: 80090034)
@@ -3858,17 +3925,20 @@
     });
   }
 
-  window.uploadPosterToImgbb = (e) => {
+  window.uploadPosterToImgbb = async (e) => {
     const f = e.target.files && e.target.files[0]; if (!f) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-      if (ev.target && ev.target.result) {
-        document.getElementById('admPoster').value = ev.target.result;
-      }
+    try {
+      const compressed = await compressImg(f, 540, 0.78);
+      document.getElementById('admPoster').value = compressed;
+    } catch (err) {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        if (ev.target && ev.target.result) document.getElementById('admPoster').value = ev.target.result;
+      };
+      reader.readAsDataURL(f);
+    } finally {
       e.target.value = '';
-    };
-    reader.onerror = () => { e.target.value = ''; };
-    reader.readAsDataURL(f);
+    }
   };
 
   window.publishEpisode = async () => {
@@ -3983,6 +4053,10 @@
 
   
 
+  window.addEventListener('beforeunload', () => {
+    forceStopAllPlayerAudio();
+  });
+
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       const v = document.getElementById('mainVideo');
@@ -3993,7 +4067,7 @@
       const v = document.getElementById('mainVideo');
       if (v && document.getElementById('playerScreen')?.style.display === 'flex') {
         v.muted = false;
-      v.volume = 1;
+        v.volume = 1;
       }
     }
   });

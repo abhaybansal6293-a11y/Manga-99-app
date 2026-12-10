@@ -1878,11 +1878,11 @@
   function pauseBackgroundVideo() {
     const pScreen = document.getElementById('playerScreen');
     const v = document.getElementById('mainVideo');
+    if (v) {
+      if (!v.paused && pScreen && pScreen.style.display === 'flex') pausedVideoOnTabSwitch = true;
+      hardStopVideoAudio(v);
+    }
     if (pScreen && pScreen.style.display === 'flex') {
-      if (v) {
-        if (!v.paused) pausedVideoOnTabSwitch = true;
-        hardStopVideoAudio(v);
-      }
       pScreen.style.display = 'none';
       const rBar = document.getElementById('resumeMiniBar');
       if (rBar && curAnime && curEp) {
@@ -3174,6 +3174,7 @@
           try { s.removeAttribute('src'); s.remove(); } catch (e) {}
         });
         target.removeAttribute('src');
+        target.removeAttribute('autoplay');
         target.src = '';
         target.load();
       } catch (e) {}
@@ -4099,9 +4100,14 @@
       }
     } else {
       const v = document.getElementById('mainVideo');
-      if (v && document.getElementById('playerScreen')?.style.display === 'flex') {
+      const pScreen = document.getElementById('playerScreen');
+      if (v && pScreen && pScreen.style.display === 'flex') {
         v.muted = false;
         v.volume = 1;
+        if (pausedVideoOnTabSwitch && v.src) {
+          pausedVideoOnTabSwitch = false;
+          safePlayVideo(v);
+        }
       }
     }
   });

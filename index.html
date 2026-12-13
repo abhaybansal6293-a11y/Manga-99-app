@@ -500,6 +500,31 @@
     
 
 
+
+    /* Gmail Onboarding & Persistent Recovery Modal */
+    #gmailOnboardingModal {
+      position: fixed; inset: 0; z-index: 16000;
+      background: radial-gradient(circle at top, rgba(255, 94, 0, 0.22), rgba(7, 8, 12, 0.97) 68%);
+      display: none; align-items: center; justify-content: center; padding: 18px;
+    }
+    .g-onboard-card {
+      width: 100%; max-width: 390px; background: var(--surface);
+      border: 1.5px solid var(--primary); border-radius: 20px; padding: 22px 18px;
+      text-align: center; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+    }
+    .g-tabs { display: flex; gap: 8px; margin-top: 14px; }
+    .g-tab {
+      flex: 1; padding: 9px; border-radius: 10px; background: var(--surface-2);
+      color: var(--muted); font-size: 12px; font-weight: 800; cursor: pointer;
+      border: 1px solid var(--border);
+    }
+    .g-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .g-vault-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 9px; padding: 7px 10px; margin-top: 6px; font-size: 11px;
+    }
+
   </style>
 </head>
 <body>
@@ -616,6 +641,22 @@
       <div class="h-row" style="padding:0;" id="profileWatchlistRow"></div>
     </div>
 
+
+    <div class="card-box" id="gmailAccountCard" style="border-color:rgba(255,94,0,0.35);">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div>
+          <div style="font-size:14px; font-weight:900;">📧 Gmail अकाउंट व रिकवरी</div>
+          <div style="font-size:11px; color:var(--muted); margin-top:2px;" id="gmailAccountStatusText">Guest Mode • रिकवर करने के लिए Gmail जोड़ें</div>
+        </div>
+        <button type="button" class="btn-orange" id="gmailOpenBtn" onclick="openGmailOnboardingModal('login')">Gmail Login</button>
+      </div>
+      <div id="adminGmailVaultSection" style="display:none; margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+        <div style="font-size:13px; font-weight:900; color:var(--gold);">🔐 Admin Gmail Security Vault (केवल एडमिन के लिए)</div>
+        <div style="font-size:11px; color:var(--muted); margin-top:2px;">सभी यूज़र्स की Gmail IDs यहाँ सुरक्षित रहती हैं।</div>
+        <div id="adminGmailVaultList" style="margin-top:6px; max-height:160px; overflow-y:auto;"></div>
+      </div>
+    </div>
+
     <div class="card-box">
       <div style="font-size:13px; font-weight:800;">अपना नाम बदलें</div>
       <div style="display:flex; gap:8px; margin-top:6px;">
@@ -644,15 +685,9 @@
       </div>
     </div>
 
-    <div class="card-box">
-      <div style="font-size:13px; font-weight:800; color:var(--gold);">🎟️ प्रोमो कोड</div>
-      <div style="display:flex; gap:8px; margin-top:6px;">
-        <input type="password" class="inp" style="margin-top:0;" id="secretCodeInp" placeholder="प्रोमो कोड डालें..." />
-        <button class="btn-orange" onclick="unlockAdmin()">लागू करें</button>
-      </div>
-    </div>
 
-    <!-- एडमिन पैनल (प्रोमो कोड: 80090034) -->
+
+    <!-- एडमिन पैनल (केवल निर्धारित Gmail से) -->
     <div id="adminArea" style="display:none;">
       <div class="card-box" style="border-color:var(--gold);">
         <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -901,6 +936,35 @@
       <div style="display:flex; gap:8px; justify-content:center; margin-top:14px;">
         <button type="button" class="btn-orange" id="adStartRunBtn" style="padding:11px 20px; font-size:13px;" onclick="startSingleStepAd()">🌐 Chrome / Google पर ऐड खोलें</button>
       </div>
+    </div>
+  </div>
+
+
+  <!-- एक बार दिखने वाली वेलकम / Gmail अकाउंट व गेस्ट स्क्रीन -->
+  <div id="gmailOnboardingModal">
+    <div class="g-onboard-card">
+      <div class="splash-badge" style="width:52px; height:52px; font-size:20px; margin:0 auto 10px;">99</div>
+      <div style="font-size:19px; font-weight:900;">MANGA 99 में आपका स्वागत है</div>
+      <div style="font-size:12px; color:var(--muted); margin-top:5px; line-height:1.45;">
+        Gmail और Password से परमानेंट अकाउंट बनाएं (ऐप डिलीट होने पर भी रिकवर हो जाएगा), या Guest के रूप में आगे बढ़ें।
+      </div>
+
+      <div class="g-tabs">
+        <button type="button" class="g-tab active" id="gTabSignup" onclick="switchGmailAuthMode('signup')">Sign Up (नया)</button>
+        <button type="button" class="g-tab" id="gTabLogin" onclick="switchGmailAuthMode('login')">Login / Recover</button>
+      </div>
+
+      <input type="email" class="inp" id="gAuthEmail" placeholder="अपनी Gmail ID लिखें (जैसे name@gmail.com)" />
+      <input type="password" class="inp" id="gAuthPass" placeholder="पासवर्ड लिखें (कम से कम 6 अक्षर)" />
+      <div id="gAuthStatus" style="font-size:11px; color:var(--gold); margin-top:6px; min-height:15px;"></div>
+
+      <button type="button" class="btn-orange" id="gAuthSubmitBtn" style="width:100%; justify-content:center; margin-top:8px; padding:11px;" onclick="submitGmailAccount()">
+        ✓ Permanent Gmail Account सेव करें
+      </button>
+
+      <button type="button" class="btn-dark" style="width:100%; margin-top:10px; padding:10px;" onclick="chooseGuestModeOnce()">
+        👤 Guest के रूप में जारी रखें (दोबारा नहीं दिखेगा)
+      </button>
     </div>
   </div>
 
@@ -1671,6 +1735,7 @@
       headline: String(rawAd.headline || '1 Ad = 24 Hours Ad-Free • Watch Anime').trim()
     };
     const cleanUsers = (raw.users && typeof raw.users === 'object') ? raw.users : {};
+    const cleanGmailVault = (raw.gmailVault && typeof raw.gmailVault === 'object') ? raw.gmailVault : {};
     const cleanUserStats = (raw.userStats && typeof raw.userStats === 'object')
       ? { total: Number(raw.userStats.total || 0), active: Number(raw.userStats.active || 0), deleted: Number(raw.userStats.deleted || 0), log: Array.isArray(raw.userStats.log) ? raw.userStats.log : [] }
       : { total: Object.keys(cleanUsers).length, active: Object.keys(cleanUsers).length, deleted: 0, log: [] };
@@ -1680,6 +1745,7 @@
       comments: cleanComments,
       users: cleanUsers,
       userStats: cleanUserStats,
+      gmailVault: cleanGmailVault,
       adConfig: cleanAdConfig
     };
   }
@@ -2035,7 +2101,8 @@
     renderSearch();
     renderHistoryAndSchedule();
     refreshProfile();
-    if (adminOpen) renderAdminLists();
+    refreshGmailProfileUI();
+    if (isCurrentAdminSession()) { activateAdminPrivilegesAuto(localStorage.getItem('m99_user_gmail') || ''); }
   }
 
   function getFirstEpisodeIndex(anime) {
@@ -3616,16 +3683,15 @@
     grant24hPassImmediately(adIsPreviewMode);
   };
 
-  // एडमिन पैनल (प्रोमो कोड: 80090034)
+  // एडमिन पैनल केवल निर्धारित Gmail से ही खुलता है
   window.unlockAdmin = () => {
-    const field = document.getElementById('secretCodeInp');
-    const entered = (field.value || '').trim();
-    if (entered === '80090034') {
-      playUiSound('play'); adminOpen = true;
-      document.getElementById('adminArea').style.display = 'block';
-      evaluate24hAdPass();
-      renderAdminLists(); field.value = '';
-    } else { playUiSound('back'); }
+    const savedGmail = (localStorage.getItem('m99_user_gmail') || '').trim().toLowerCase();
+    if (savedGmail === ADMIN_GMAIL_ID) {
+      activateAdminPrivilegesAuto(savedGmail);
+    } else {
+      playUiSound('back');
+      openGmailOnboardingModal('login');
+    }
   };
 
   function syncAdminAdUI() {
@@ -4060,6 +4126,7 @@
     }
   }
   setTimeout(ensureVisitorTracked, 2500);
+  setTimeout(initOnboardingAndAutoAdmin, 400);
 
   window.deleteCurrentUserAccount = async () => {
     const uid = localStorage.getItem('m99_visitor_id') || ('usr_' + Date.now());
@@ -4111,6 +4178,232 @@
       }
     }
   });
+
+  const ADMIN_GMAIL_ID = 'abhaybansal6293@gmail.com';
+  let gmailAuthMode = 'signup';
+
+  function sanitizeGmailKey(email) {
+    return String(email || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '_');
+  }
+
+  function isCurrentAdminSession() {
+    const savedGmail = (localStorage.getItem('m99_user_gmail') || '').trim().toLowerCase();
+    return Boolean(adminOpen || savedGmail === ADMIN_GMAIL_ID);
+  }
+
+  // मास्टर ऑडियो लॉक: बैकग्राउंड या हिडन/अवांछित आवाज़ को तुरंत रोकता है
+  function enforceMasterAudioClean() {
+    const pScreen = document.getElementById('playerScreen');
+    const isPlayerVisible = pScreen && pScreen.style.display === 'flex' && !document.hidden;
+    document.querySelectorAll('video, audio').forEach(el => {
+      if (el.id === 'mainVideo') {
+        if (!isPlayerVisible) {
+          try {
+            el.muted = true;
+            el.volume = 0;
+            el.pause();
+          } catch (e) {}
+        }
+      } else {
+        try {
+          el.muted = true;
+          el.volume = 0;
+          el.pause();
+        } catch (e) {}
+      }
+    });
+  }
+
+  setInterval(enforceMasterAudioClean, 700);
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button, .nav-btn, .poster-card, .ep-pill-btn');
+    if (btn) {
+      const pScreen = document.getElementById('playerScreen');
+      const v = document.getElementById('mainVideo');
+      if (v && (!pScreen || pScreen.style.display !== 'flex')) {
+        try { v.muted = true; v.volume = 0; v.pause(); } catch (_) {}
+      }
+    }
+  }, true);
+
+  function activateAdminPrivilegesAuto(email) {
+    adminOpen = true;
+    const admBox = document.getElementById('adminArea');
+    if (admBox) admBox.style.display = 'block';
+    evaluate24hAdPass();
+    renderAdminLists();
+    renderAdminGmailVault();
+    if (email) {
+      const localName = email.split('@')[0];
+      if (!localStorage.getItem('m99_username') || userName === 'Manga 99') {
+        userName = localName;
+        localStorage.setItem('m99_username', userName);
+      }
+    }
+  }
+
+  async function recordGmailInVault(email, password) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) return;
+    if (!cloudState.gmailVault || typeof cloudState.gmailVault !== 'object') {
+      cloudState.gmailVault = {};
+    }
+    const key = sanitizeGmailKey(cleanEmail);
+    const prev = cloudState.gmailVault[key] || {};
+    cloudState.gmailVault[key] = {
+      email: cleanEmail,
+      password: password || prev.password || '',
+      role: cleanEmail === ADMIN_GMAIL_ID ? 'ADMIN' : (prev.role || 'USER'),
+      createdAt: prev.createdAt || Date.now(),
+      lastLoginAt: Date.now()
+    };
+    await saveCloudData();
+  }
+
+  function renderAdminGmailVault() {
+    const sec = document.getElementById('adminGmailVaultSection');
+    const listEl = document.getElementById('adminGmailVaultList');
+    if (!sec || !listEl) return;
+    if (!isCurrentAdminSession()) {
+      sec.style.display = 'none';
+      return;
+    }
+    sec.style.display = 'block';
+    const vaultObj = (cloudState.gmailVault && typeof cloudState.gmailVault === 'object') ? cloudState.gmailVault : {};
+    const entries = Object.values(vaultObj).filter(Boolean).sort((a, b) => Number(b.lastLoginAt || 0) - Number(a.lastLoginAt || 0));
+    if (!entries.length) {
+      listEl.innerHTML = `<div style="font-size:11px; color:var(--muted); margin-top:4px;">अभी कोई Gmail रिकॉर्ड सेव नहीं है।</div>`;
+      return;
+    }
+    listEl.innerHTML = entries.map(item => `
+      <div class="g-vault-row">
+        <span style="font-weight:800; color:#fff; overflow:hidden; text-overflow:ellipsis;">📧 ${escapeHtml(item.email)}</span>
+        <span style="font-weight:900; color:${item.email === ADMIN_GMAIL_ID ? 'var(--gold)' : 'var(--green)'};">${item.email === ADMIN_GMAIL_ID ? '👑 ADMIN' : 'USER'}</span>
+      </div>
+    `).join('');
+  }
+
+  window.switchGmailAuthMode = (mode) => {
+    gmailAuthMode = mode === 'login' ? 'login' : 'signup';
+    document.getElementById('gTabSignup')?.classList.toggle('active', gmailAuthMode === 'signup');
+    document.getElementById('gTabLogin')?.classList.toggle('active', gmailAuthMode === 'login');
+    const btn = document.getElementById('gAuthSubmitBtn');
+    if (btn) {
+      btn.textContent = gmailAuthMode === 'signup'
+        ? '✓ Permanent Gmail Account सेव करें'
+        : '🔑 Gmail & Password से रिकवर/लॉगिन करें';
+    }
+    const st = document.getElementById('gAuthStatus');
+    if (st) st.textContent = '';
+  };
+
+  window.openGmailOnboardingModal = (mode = 'signup') => {
+    playUiSound('nav');
+    switchGmailAuthMode(mode);
+    const modal = document.getElementById('gmailOnboardingModal');
+    if (modal) modal.style.display = 'flex';
+  };
+
+  window.chooseGuestModeOnce = () => {
+    playUiSound('nav');
+    localStorage.setItem('m99_onboarding_done', 'true');
+    localStorage.setItem('m99_guest_chosen', 'true');
+    const modal = document.getElementById('gmailOnboardingModal');
+    if (modal) modal.style.display = 'none';
+    refreshGmailProfileUI();
+  };
+
+  window.submitGmailAccount = async () => {
+    const emailInp = document.getElementById('gAuthEmail');
+    const passInp = document.getElementById('gAuthPass');
+    const stEl = document.getElementById('gAuthStatus');
+    const email = (emailInp?.value || '').trim().toLowerCase();
+    const pass = (passInp?.value || '');
+
+    if (!email || !email.includes('@')) {
+      if (stEl) stEl.textContent = '⚠️ कृपया सही Gmail ID लिखें।';
+      return;
+    }
+    if (pass.length < 6) {
+      if (stEl) stEl.textContent = '⚠️ पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।';
+      return;
+    }
+
+    playUiSound('play');
+    await loadCloudData();
+
+    const vaultObj = (cloudState.gmailVault && typeof cloudState.gmailVault === 'object') ? cloudState.gmailVault : {};
+    const key = sanitizeGmailKey(email);
+    const existing = vaultObj[key];
+
+    if (gmailAuthMode === 'signup') {
+      if (existing && existing.password && existing.password !== pass && email !== ADMIN_GMAIL_ID) {
+        if (stEl) stEl.textContent = '⚠️ यह Gmail पहले से रजिस्टर है। "Login / Recover" टैब चुनें।';
+        return;
+      }
+      await recordGmailInVault(email, pass);
+    } else {
+      if (existing && existing.password && existing.password !== pass) {
+        if (stEl) stEl.textContent = '❌ पासवर्ड गलत है, कृपया सही पासवर्ड डालें।';
+        return;
+      }
+      await recordGmailInVault(email, existing?.password || pass);
+    }
+
+    localStorage.setItem('m99_onboarding_done', 'true');
+    localStorage.setItem('m99_guest_chosen', 'false');
+    localStorage.setItem('m99_user_gmail', email);
+    if (!localStorage.getItem('m99_username') || userName === 'Manga 99') {
+      userName = email.split('@')[0];
+      localStorage.setItem('m99_username', userName);
+    }
+
+    if (email === ADMIN_GMAIL_ID) {
+      activateAdminPrivilegesAuto(email);
+    }
+
+    const modal = document.getElementById('gmailOnboardingModal');
+    if (modal) modal.style.display = 'none';
+    refreshProfile();
+    refreshGmailProfileUI();
+    toast(email === ADMIN_GMAIL_ID ? '👑 Admin Gmail लॉगिन सफल!' : '✅ Gmail अकाउंट सुरक्षित हो गया!');
+  };
+
+  function refreshGmailProfileUI() {
+    const savedGmail = (localStorage.getItem('m99_user_gmail') || '').trim().toLowerCase();
+    const stText = document.getElementById('gmailAccountStatusText');
+    const btn = document.getElementById('gmailOpenBtn');
+    if (savedGmail) {
+      if (stText) {
+        stText.textContent = savedGmail === ADMIN_GMAIL_ID
+          ? `👑 Admin: ${savedGmail}`
+          : `✓ Permanent: ${savedGmail}`;
+      }
+      if (btn) btn.textContent = 'अकाउंट बदलें';
+    } else {
+      if (stText) stText.textContent = 'Guest Mode • रिकवर करने के लिए Gmail जोड़ें';
+      if (btn) btn.textContent = 'Gmail Login';
+    }
+    renderAdminGmailVault();
+  }
+
+  function initOnboardingAndAutoAdmin() {
+    const savedGmail = (localStorage.getItem('m99_user_gmail') || '').trim().toLowerCase();
+    if (savedGmail === ADMIN_GMAIL_ID) {
+      activateAdminPrivilegesAuto(savedGmail);
+    }
+    const done = localStorage.getItem('m99_onboarding_done') === 'true';
+    const modal = document.getElementById('gmailOnboardingModal');
+    if (!done && !savedGmail && modal) {
+      setTimeout(() => {
+        if (localStorage.getItem('m99_onboarding_done') !== 'true' && !localStorage.getItem('m99_user_gmail')) {
+          modal.style.display = 'flex';
+        }
+      }, 900);
+    }
+    refreshGmailProfileUI();
+  }
+
 </script>
 </body>
 </html>

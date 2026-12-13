@@ -525,6 +525,90 @@
       border-radius: 9px; padding: 7px 10px; margin-top: 6px; font-size: 11px;
     }
 
+
+    /* Sticky YouTube-style Player Header & Video Stage */
+    #playerScreen .p-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 60;
+    }
+    #playerScreen .video-stage {
+      position: sticky;
+      top: 49px;
+      z-index: 55;
+    }
+    .avatar-circle {
+      overflow: hidden;
+    }
+    .avatar-circle img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .nav-avatar-img {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1.5px solid var(--primary);
+      display: block;
+    }
+    .edit-pencil-btn {
+      background: var(--surface-2);
+      border: 1px solid rgba(255,94,0,0.45);
+      color: #fff;
+      width: 34px;
+      height: 34px;
+      min-height: 34px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    #dlQualityModal, #profileEditModal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.88);
+      z-index: 16500;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .m99-mini-modal {
+      width: 100%;
+      max-width: 360px;
+      background: var(--surface);
+      border: 1.5px solid var(--primary);
+      border-radius: 18px;
+      padding: 18px;
+      text-align: center;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.85);
+    }
+    .dl-q-opt {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: #fff;
+      padding: 11px 14px;
+      border-radius: 11px;
+      font-size: 13px;
+      font-weight: 800;
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+    .dl-q-opt:hover, .dl-q-opt:active {
+      border-color: var(--primary);
+      background: rgba(255, 94, 0, 0.16);
+    }
+
   </style>
 </head>
 <body>
@@ -621,16 +705,19 @@
   <div id="tabProfile" class="tab-page">
     <div class="prof-hero">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
-        <div style="display:flex; align-items:center; gap:12px;">
-          <div class="avatar-circle" id="profAvatar">M</div>
-          <div>
-            <div style="font-size:18px; font-weight:900;" id="profNameDisplay">Manga 99</div>
+        <div style="display:flex; align-items:center; gap:12px; min-width:0;">
+          <div class="avatar-circle" id="profAvatar" onclick="openProfileEditModal()" style="cursor:pointer;">M</div>
+          <div style="min-width:0;">
+            <div style="display:flex; align-items:center; gap:7px;">
+              <div style="font-size:18px; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="profNameDisplay">Manga 99</div>
+              <button type="button" class="edit-pencil-btn" onclick="openProfileEditModal()" title="नाम और फोटो बदलें">✏️</button>
+            </div>
             <div style="font-size:11px; color:var(--primary); font-weight:800;" id="profBadgeText">Anime Member • 0 Episodes</div>
           </div>
         </div>
         <button class="btn-orange" onclick="shareApp()">📤 ऐप शेयर करें</button>
       </div>
-      <button class="btn-dark" style="width:100%; margin-top:12px; border-color:rgba(255,94,0,0.45);" onclick="openAuthModal()">👤 अकाउंट बनाएं / लॉगिन करें</button>
+      <button class="btn-dark" style="width:100%; margin-top:12px; border-color:rgba(255,94,0,0.45);" onclick="openAuthModal()">अकाउंट बनाएं / लॉगिन करें</button>
     </div>
 
     <div class="card-box">
@@ -658,13 +745,7 @@
     </div>
 
     <div class="card-box">
-      <div style="font-size:13px; font-weight:800;">अपना नाम बदलें</div>
-      <div style="display:flex; gap:8px; margin-top:6px;">
-        <input type="text" class="inp" style="margin-top:0;" id="renameInp" placeholder="नया नाम लिखें..." />
-        <button class="btn-orange" onclick="saveProfileName()">सेव</button>
-      </div>
-
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
         <span style="font-size:13px; font-weight:800;">🔊 बटन व लोडिंग साउंड</span>
         <button class="btn-orange" id="soundBtn" onclick="toggleSound()">ON</button>
       </div>
@@ -880,12 +961,12 @@
       <div class="seek-flash" id="flashRight" style="right:16px;">+10s ⏩</div>
     </div>
 
-    <!-- नीचे के कंट्रोल्स (Season सिलेक्टर नीचे शिफ़्ट किया गया) -->
+    <!-- नीचे के कंट्रोल्स: सीजन के बगल में डाउनलोड और व्यूज़ -->
     <div class="p-ctrl-strip">
-      <div style="display:flex; gap:6px; align-items:center;">
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
         <select id="seasonSelect" class="p-pill" onchange="changePlayerSeason(this.value)" style="background:var(--surface-2);color:#fff;border:1px solid var(--primary);outline:none;font-weight:800;"><option value="1">Season 1 ▾</option></select>
-        <button class="p-pill" id="stripPrevBtn" onclick="playAdjacentEpisode(-1)">⏮ पिछला Ep</button>
-        <button class="p-pill" id="stripNextBtn" onclick="playAdjacentEpisode(1)">अगला Ep ⏭</button>
+        <button class="p-pill" id="stripDownloadBtn" onclick="openDownloadQualityModal()">⬇️ डाउनलोड</button>
+        <span class="p-pill" id="pViewBadge">👁️ 0 Views</span>
       </div>
       <div style="font-size:11px; color:var(--muted); font-weight:800;" id="stripAudioInfo">🎧 Hindi dub</div>
     </div>
@@ -899,10 +980,8 @@
 
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
         <button class="p-pill" id="pLikeBtn" onclick="likeCurrentSeries()">🤍 0 Likes</button>
-        <span class="p-pill" id="pViewBadge">👁️ 0 Views</span>
         <button class="p-pill" onclick="shareEpisode()">📤 Share</button>
-        <button class="p-pill" id="pOfflineBtn" onclick="saveEpisodeOffline()">⬇️ ऑफ़लाइन सेव</button>
-        <button class="p-pill" onclick="shareClipTime()">⏱️ क्लिप शेयर</button>
+        <button class="p-pill" id="pOfflineBtn" onclick="openDownloadQualityModal()">⬇️ डाउनलोड</button>
       </div>
 
       <div style="font-size:14px; font-weight:800; margin-top:16px; margin-bottom:8px;">एपिसोड्स (Episodes)</div>
@@ -995,8 +1074,38 @@
     <button class="nav-btn active" id="navAnime" onclick="openTab('tabAnime', this)"><span class="ico">🎬</span>एनिमे</button>
     <button class="nav-btn" id="navSearch" onclick="openTab('tabSearch', this)"><span class="ico">🔍</span>सर्च</button>
     <button class="nav-btn" id="navHistory" onclick="openTab('tabHistory', this)"><span class="ico">🕒</span>हिस्ट्री</button>
-    <button class="nav-btn" id="navProfile" onclick="openTab('tabProfile', this)"><span class="ico">👤</span>प्रोफाइल</button>
+    <button class="nav-btn" id="navProfile" onclick="openTab('tabProfile', this)"><span class="ico" id="navProfileIcon"><span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--primary-grad);color:#fff;font-size:11px;font-weight:900;">M</span></span>प्रोफाइल</button>
   </nav>
+
+  <!-- डाउनलोड HD क्वालिटी चुनने का मोडल -->
+  <div id="dlQualityModal" onclick="if(event.target===this) closeDownloadQualityModal()">
+    <div class="m99-mini-modal">
+      <div style="font-size:16px; font-weight:900; color:var(--primary);">⬇️ HD क्वालिटी चुनें</div>
+      <div style="font-size:12px; color:var(--muted); margin-top:4px;">आप किस क्वालिटी में ऑफ़लाइन डाउनलोड करना चाहते हैं?</div>
+      <div id="dlQualityOptionsList" style="margin-top:10px;"></div>
+      <button type="button" class="p-pill" style="width:100%; margin-top:12px;" onclick="closeDownloadQualityModal()">रद्द करें (Cancel)</button>
+    </div>
+  </div>
+
+  <!-- प्रोफाइल नाम और फोटो बदलने का मोडल (पेंसिल आइकॉन से) -->
+  <div id="profileEditModal" onclick="if(event.target===this) closeProfileEditModal()">
+    <div class="m99-mini-modal">
+      <div style="font-size:16px; font-weight:900; color:var(--primary);">✏️ प्रोफाइल एडिट करें</div>
+      <div style="margin-top:12px; display:flex; flex-direction:column; align-items:center; gap:8px;">
+        <div class="avatar-circle" id="editModalAvatarPreview" style="width:68px; height:68px; font-size:26px; border:2px solid var(--primary);">M</div>
+        <label class="p-pill" style="cursor:pointer; border-color:rgba(255,94,0,0.45);">
+          🖼️ गैलरी से फोटो चुनें
+          <input type="file" id="profPhotoFileInp" accept="image/jpeg,image/png,image/webp" style="display:none;" onchange="handleProfilePhotoUpload(event)" />
+        </label>
+        <button type="button" class="p-pill" id="removeProfPhotoBtn" style="font-size:11px; color:#fca5a5; display:none;" onclick="clearProfilePhotoDraft()">फोटो हटाएं</button>
+      </div>
+      <input type="text" class="inp" id="editProfNameInp" placeholder="अपना नया नाम लिखें..." />
+      <div class="row-2" style="margin-top:12px;">
+        <button type="button" class="btn-orange" style="justify-content:center;" onclick="saveProfileEdits()">✓ सेव करें</button>
+        <button type="button" class="btn-dark" onclick="closeProfileEditModal()">बंद करें</button>
+      </div>
+    </div>
+  </div>
 
   <div id="toast"></div>
 
@@ -1099,6 +1208,7 @@
 
   const ALL_ANIME_GENRES = [
     { key: 'ALL', label: 'सभी (All)' },
+    { key: 'मूवी', label: '🎬 मूवी (Movies)' },
     { key: 'एक्शन', label: '⚔️ एक्शन (Action)' },
     { key: 'रोमांस', label: '💖 रोमांस (Romance)' },
     { key: 'फैंटेसी', label: '✨ फैंटेसी (Fantasy)' },
@@ -1112,8 +1222,7 @@
     { key: 'सुपरनेचुरल', label: '🔮 सुपरनेचुरल (Supernatural)' },
     { key: 'स्पोर्ट्स', label: '⚽ स्पोर्ट्स (Sports)' },
     { key: 'स्लाइस ऑफ़ लाइफ़', label: '🌸 स्लाइस ऑफ़ लाइफ़' },
-    { key: 'इसेकाई', label: '🌀 इसेकाई (Isekai)' },
-    { key: 'मूवी', label: '🎬 मूवी (Movie)' }
+    { key: 'इसेकाई', label: '🌀 इसेकाई (Isekai)' }
   ];
 
   // लोडिंग स्क्रीन बैकग्राउंड म्यूजिक (केवल बैकग्राउंड आवाज़/म्यूजिक, कोई AI वॉयस नहीं)
@@ -2117,6 +2226,10 @@
 
   let heroBannerList = [];
   function updateHeroSlideVisuals() {
+    const dlMainBtn = document.getElementById('pOfflineBtn');
+    const dlStripBtn = document.getElementById('stripDownloadBtn');
+    if (dlMainBtn) { dlMainBtn.textContent = '⬇️ डाउनलोड'; dlMainBtn.disabled = false; }
+    if (dlStripBtn) { dlStripBtn.textContent = '⬇️ डाउनलोड'; dlStripBtn.disabled = false; }
     const wl = readJSON('m99_watchlist', []);
     heroBannerList.forEach((item, idx) => {
       const layer = document.getElementById('heroSlide_' + idx);
@@ -2276,7 +2389,10 @@
     const homePool = getActiveHomePool();
     const topPicksEl = document.getElementById('topPicksRow');
     if (topPicksEl) {
-      topPicksEl.innerHTML = homePool.map(buildHorizontalPosterCard).join('');
+      const top10MostViewed = [...(cloudState.animeList || [])]
+        .sort((a, b) => (Number(b.views || 0) - Number(a.views || 0)) || (getSeriesLatestTimestamp(b) - getSeriesLatestTimestamp(a)))
+        .slice(0, 10);
+      topPicksEl.innerHTML = top10MostViewed.map(buildHorizontalPosterCard).join('');
     }
     const genreWrap = document.getElementById('crunchyGenreRows');
     if (!genreWrap) return;
@@ -2489,12 +2605,7 @@
   window.changePlayerSeason = (sVal) => {
     playUiSound('nav');
     const viewSeason = Number(sVal || 1);
-    const firstIdx = (curAnime?.episodes || []).findIndex(e => Number(e.season || 1) === viewSeason);
-    if (firstIdx >= 0) {
-      loadPlayerEpisode(firstIdx);
-    } else {
-      renderEpisodesListForSeason(viewSeason);
-    }
+    renderEpisodesListForSeason(viewSeason);
   };
 
   function renderEpisodesListForSeason(seasonToShow) {
@@ -3309,9 +3420,29 @@
     renderContinueWatching();
   };
 
-  window.shareEpisode = () => { if (!curAnime || !curEp) return; playUiSound('nav'); const t = `MANGA 99: ${curAnime.title} — S${curSeason} Ep ${curEp.num}`; if (navigator.share) navigator.share({ title: 'MANGA 99', text: t }).catch(() => {}); else if (navigator.clipboard?.writeText) navigator.clipboard.writeText(t).catch(() => {}); };
-  window.shareApp = () => { playUiSound('nav'); const link = location.protocol === 'http:' || location.protocol === 'https:' ? location.href : ''; const t = `MANGA 99 • हिंदी डब और ओरिजिनल एनिमे ऐप${link ? ' — ' + link : ''}`; if (navigator.share) navigator.share({ title: 'MANGA 99', text: t, url: link || undefined }).catch(() => {}); else if (navigator.clipboard?.writeText) navigator.clipboard.writeText(t).catch(() => {}); };
-  window.shareClipTime = () => { if (!curAnime || !curEp) return; playUiSound('nav'); const s = Math.floor(document.getElementById('mainVideo').currentTime || 0); const t = `MANGA 99: ${curAnime.title} (Ep ${curEp.num}) — ${Math.floor(s/60)}:${s%60<10?'0':''}${s%60}`; if (navigator.clipboard?.writeText) navigator.clipboard.writeText(t).catch(() => {}); };
+  const MANGA99_APP_LINK = (location.protocol === 'http:' || location.protocol === 'https:') ? location.href : 'https://manga-99.web.app';
+  function triggerNativeShareSheet(shareTitle, shareText, shareUrl) {
+    const finalUrl = shareUrl || MANGA99_APP_LINK;
+    if (navigator.share) {
+      navigator.share({ title: shareTitle, text: shareText, url: finalUrl }).catch(() => {});
+    } else {
+      const fullMsg = `${shareText}\n${finalUrl}`;
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(fullMsg).then(() => toast('📤 लिंक कॉपी हो गया! WhatsApp / Instagram पर शेयर करें')).catch(() => {});
+      }
+    }
+  }
+  window.shareEpisode = () => {
+    if (!curAnime || !curEp) return;
+    playUiSound('nav');
+    const txt = `🎬 MANGA 99 पर देखें: ${curAnime.title} (Season ${curSeason} • Ep ${curEp.num}) — ऐप डाउनलोड/ओपन करें:`;
+    triggerNativeShareSheet('MANGA 99 • Anime Streaming', txt, MANGA99_APP_LINK);
+  };
+  window.shareApp = () => {
+    playUiSound('nav');
+    const txt = '🔥 MANGA 99 • हिंदी डब और ओरिजिनल एनिमे ऐप अभी देखें और इंस्टॉल करें:';
+    triggerNativeShareSheet('MANGA 99 App', txt, MANGA99_APP_LINK);
+  };
 
   function openVaultDB() {
     return new Promise((res, rej) => {
@@ -3321,12 +3452,46 @@
       r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
     });
   }
-  window.saveEpisodeOffline = async () => {
+  window.openDownloadQualityModal = () => {
     if (!curEp || !curAnime || curAnime.id === 'trailer' || curAnime.id === 'offline') return;
-    const resolved = resolveQualityUrl(curEp);
-    const url = safeMediaUrl(resolved.url, 'video');
+    playUiSound('nav');
+    const avail = getAvailableQualitiesForEp(curEp);
+    const order = ['1080', '720', '480'].filter(k => avail[k]);
+    const listEl = document.getElementById('dlQualityOptionsList');
+    if (!order.length) {
+      toast('⚠️ इस एपिसोड के लिए डायरेक्ट डाउनलोड क्वालिटी उपलब्ध नहीं है।');
+      return;
+    }
+    const labels = {
+      '1080': '1080p Full HD (उच्च क्वालिटी)',
+      '720': '720p HD (साफ़ क्वालिटी)',
+      '480': '480p SD (कम डेटा)'
+    };
+    listEl.innerHTML = order.map(qKey => `
+      <button type="button" class="dl-q-opt" onclick="startOfflineDownloadWithQuality(${jsArg(qKey)})">
+        <span>🎬 ${escapeHtml(labels[qKey] || (qKey + 'p HD'))}</span>
+        <span style="color:var(--primary);">⬇️ चुनें</span>
+      </button>
+    `).join('');
+    document.getElementById('dlQualityModal').style.display = 'flex';
+  };
+
+  window.closeDownloadQualityModal = () => {
+    const m = document.getElementById('dlQualityModal');
+    if (m) m.style.display = 'none';
+  };
+
+  window.startOfflineDownloadWithQuality = async (qKey) => {
+    closeDownloadQualityModal();
+    if (!curEp || !curAnime || curAnime.id === 'trailer' || curAnime.id === 'offline') return;
+    const avail = getAvailableQualitiesForEp(curEp);
+    const rawUrl = avail[qKey] || resolveQualityUrl(curEp).url;
+    const url = safeMediaUrl(rawUrl, 'video');
     if (!url) return;
-    const btn = document.getElementById('pOfflineBtn'); btn.textContent = '⏳ डाउनलोड...'; btn.disabled = true;
+    const btn = document.getElementById('pOfflineBtn');
+    const stripBtn = document.getElementById('stripDownloadBtn');
+    if (btn) { btn.textContent = `⏳ ${qKey}p डाउनलोड...`; btn.disabled = true; }
+    if (stripBtn) { stripBtn.textContent = `⏳ ${qKey}p...`; stripBtn.disabled = true; }
     try {
       const response = await fetch(url, { mode: 'cors' });
       if (!response.ok) throw new Error('Download failed');
@@ -3334,12 +3499,32 @@
       const db = await openVaultDB();
       await new Promise((resolve, reject) => {
         const tx = db.transaction('episodes', 'readwrite');
-        tx.objectStore('episodes').put({ key: `${curAnime.id}_${curEp.id}`, title: curAnime.title, animeId: curAnime.id, epId: curEp.id, epNum: curEp.num, season: curEp.season || curSeason, mb: (blob.size / 1048576).toFixed(1), blob, savedAt: Date.now() });
+        tx.objectStore('episodes').put({
+          key: `${curAnime.id}_${curEp.id}_${qKey}`,
+          title: `${curAnime.title} (${qKey}p)`,
+          animeId: curAnime.id,
+          epId: curEp.id,
+          epNum: curEp.num,
+          season: curEp.season || curSeason,
+          quality: qKey + 'p',
+          mb: (blob.size / 1048576).toFixed(1),
+          blob,
+          savedAt: Date.now()
+        });
         tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
       });
-      db.close(); btn.textContent = '✅ सेव है';
-    } catch (e) { btn.textContent = '⬇️ ऑफ़लाइन सेव'; }
-    finally { btn.disabled = false; }
+      db.close();
+      if (btn) btn.textContent = '✅ डाउनलोड हो गया';
+      if (stripBtn) stripBtn.textContent = '✅ सेव है';
+      toast(`✅ ${qKey}p HD ऑफ़लाइन डाउनलोड सेव हो गया!`);
+    } catch (e) {
+      if (btn) btn.textContent = '⬇️ डाउनलोड';
+      if (stripBtn) stripBtn.textContent = '⬇️ डाउनलोड';
+      toast('⚠️ यह लिंक सीधे डाउनलोड सपोर्ट नहीं करता या नेट धीमा है।');
+    } finally {
+      if (btn) btn.disabled = false;
+      if (stripBtn) stripBtn.disabled = false;
+    }
   };
   window.playVaultItem = async (key) => {
     try {
@@ -3377,9 +3562,36 @@
   window.addComment = async () => { const inp = document.getElementById('commentInp'), txt = (inp.value || '').trim(); if (!txt || !curAnime) return; playUiSound('like'); if (!cloudState.comments[curAnime.id]) cloudState.comments[curAnime.id] = []; cloudState.comments[curAnime.id].push({ id: 'c_' + Date.now(), user: userName, text: txt, isAdmin: adminOpen, pinned: false }); inp.value = ''; renderPlayerComments(); await saveCloudData(); };
   window.pinComment = async (cid) => { const it = (cloudState.comments[curAnime.id] || []).find(c => c.id === cid); if (it) it.pinned = !it.pinned; renderPlayerComments(); await saveCloudData(); };
 
+  let userAvatarDataUrl = localStorage.getItem('m99_user_avatar') || '';
+  let draftAvatarDataUrl = '';
+
+  function renderAvatarContent(el, photoUrl, nameStr, sizePx = 52) {
+    if (!el) return;
+    const cleanPhoto = safeMediaUrl(photoUrl, 'image');
+    if (cleanPhoto) {
+      el.innerHTML = `<img src="${escapeHtml(cleanPhoto)}" alt="Avatar" />`;
+    } else {
+      const initial = escapeHtml((nameStr?.[0] || 'M').toUpperCase());
+      el.textContent = initial;
+    }
+  }
+
   function refreshProfile() {
+    userAvatarDataUrl = localStorage.getItem('m99_user_avatar') || '';
     document.getElementById('profNameDisplay').textContent = userName;
-    document.getElementById('profAvatar').textContent = (userName[0] || 'M').toUpperCase();
+    renderAvatarContent(document.getElementById('profAvatar'), userAvatarDataUrl, userName);
+
+    const navIconEl = document.getElementById('navProfileIcon');
+    if (navIconEl) {
+      const cleanPhoto = safeMediaUrl(userAvatarDataUrl, 'image');
+      if (cleanPhoto) {
+        navIconEl.innerHTML = `<img class="nav-avatar-img" src="${escapeHtml(cleanPhoto)}" alt="Profile" />`;
+      } else {
+        const initCh = escapeHtml((userName[0] || 'M').toUpperCase());
+        navIconEl.innerHTML = `<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--primary-grad);color:#fff;font-size:11px;font-weight:900;">${initCh}</span>`;
+      }
+    }
+
     const w = parseInt(localStorage.getItem('m99_watched_count') || '0', 10);
     document.getElementById('profBadgeText').textContent = `Anime Member • ${w} Episodes देखे`;
     document.getElementById('soundBtn').textContent = soundOn ? 'ON' : 'OFF';
@@ -3392,7 +3604,64 @@
       return `<div class="poster-card h-item" onclick="launchPlayer(${jsArg(a.id)})"><div class="poster-img-wrap"><span class="badge-saved">❤️ Saved</span>${renderPosterImgTag(a.poster, a.title)}</div><div class="poster-title">${escapeHtml(a.title)}</div></div>`;
     }).join('') : `<div style="font-size:12px; color:var(--muted); padding:6px 0;">अभी My Watchlist खाली है</div>`;
   }
-  window.saveProfileName = () => { const n = (document.getElementById('renameInp').value || '').trim(); if (!n) return; playUiSound('like'); userName = n; localStorage.setItem('m99_username', n); document.getElementById('renameInp').value = ''; refreshProfile(); };
+
+  window.openProfileEditModal = () => {
+    playUiSound('nav');
+    draftAvatarDataUrl = localStorage.getItem('m99_user_avatar') || '';
+    const nameInp = document.getElementById('editProfNameInp');
+    if (nameInp) nameInp.value = userName;
+    const prevEl = document.getElementById('editModalAvatarPreview');
+    renderAvatarContent(prevEl, draftAvatarDataUrl, userName);
+    const remBtn = document.getElementById('removeProfPhotoBtn');
+    if (remBtn) remBtn.style.display = draftAvatarDataUrl ? 'inline-flex' : 'none';
+    document.getElementById('profileEditModal').style.display = 'flex';
+  };
+
+  window.closeProfileEditModal = () => {
+    const m = document.getElementById('profileEditModal');
+    if (m) m.style.display = 'none';
+  };
+
+  window.handleProfilePhotoUpload = async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    try {
+      const compressed = await compressImg(f, 240, 0.8);
+      draftAvatarDataUrl = compressed;
+      renderAvatarContent(document.getElementById('editModalAvatarPreview'), draftAvatarDataUrl, document.getElementById('editProfNameInp')?.value || userName);
+      const remBtn = document.getElementById('removeProfPhotoBtn');
+      if (remBtn) remBtn.style.display = 'inline-flex';
+    } catch (err) {
+      toast('⚠️ फोटो लोड नहीं हो सकी, दूसरी फोटो चुनें।');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  window.clearProfilePhotoDraft = () => {
+    playUiSound('back');
+    draftAvatarDataUrl = '';
+    renderAvatarContent(document.getElementById('editModalAvatarPreview'), '', document.getElementById('editProfNameInp')?.value || userName);
+    const remBtn = document.getElementById('removeProfPhotoBtn');
+    if (remBtn) remBtn.style.display = 'none';
+  };
+
+  window.saveProfileEdits = () => {
+    const n = (document.getElementById('editProfNameInp')?.value || '').trim();
+    if (n) {
+      userName = n;
+      localStorage.setItem('m99_username', n);
+    }
+    if (draftAvatarDataUrl) {
+      localStorage.setItem('m99_user_avatar', draftAvatarDataUrl);
+    } else {
+      localStorage.removeItem('m99_user_avatar');
+    }
+    playUiSound('like');
+    closeProfileEditModal();
+    refreshProfile();
+    toast('✅ नाम और प्रोफाइल फोटो सेव हो गई!');
+  };
   window.toggleSound = () => { soundOn = !soundOn; localStorage.setItem('m99_sound', soundOn); if (soundOn) { splashSoundPlayed = false; playSplashChord(); } refreshProfile(); };
   window.toggleDataSaver = () => {
     playUiSound('nav'); dataSaver = !dataSaver; localStorage.setItem('m99_datasaver', dataSaver); refreshProfile();
@@ -4086,7 +4355,7 @@
       lang: chosenLang,
       tracks: mergedTracks,
       subUrl: (document.getElementById('admSub').value || '').trim() || (prevEp ? prevEp.subUrl : ''),
-      createdAt: Date.now()
+      createdAt: prevEp ? Number(prevEp.createdAt || 0) : Date.now()
     };
     if (existingEpIdx >= 0) series.episodes[existingEpIdx] = epObj;
     else series.episodes.push(epObj);
@@ -4129,6 +4398,7 @@
   setTimeout(initOnboardingAndAutoAdmin, 400);
 
   window.deleteCurrentUserAccount = async () => {
+    if (!confirm('क्या आप वाकई अपना लोकल यूज़र डेटा (हिस्ट्री, वॉचलिस्ट, नाम व फोटो) डिलीट करना चाहते हैं? मेन एनिमे डेटा सुरक्षित रहेगा।')) return;
     const uid = localStorage.getItem('m99_visitor_id') || ('usr_' + Date.now());
     const loggedKey = localStorage.getItem('m99_logged_user_key');
     if (loggedKey && cloudState.users && cloudState.users[loggedKey]) {
@@ -4147,6 +4417,7 @@
     localStorage.removeItem('m99_history');
     localStorage.removeItem('m99_progress');
     localStorage.removeItem('m99_adfree_until');
+    localStorage.removeItem('m99_user_avatar');
     userName = 'Manga 99';
     localStorage.setItem('m99_username', userName);
     await saveCloudData();

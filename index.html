@@ -882,7 +882,24 @@
         <div id="adminSeriesList" style="margin-top:8px;"></div>
       </div>
 
+      <div id="superAdminTierBox" style="display:none;">
+        <div class="card-box" style="border-color:var(--gold);">
+          <div style="font-size:15px; font-weight:900; color:var(--gold);">🛡️ Sub-Admin प्रबंधन (केवल मुख्य एडमिन के लिए)</div>
+          <div style="font-size:11px; color:var(--muted); margin-top:3px;">साधारण एडमिन की Gmail जोड़ें या हटाएं।</div>
+          <div style="display:flex; gap:8px; margin-top:8px;">
+            <input type="email" class="inp" style="margin-top:0; flex:1;" id="subAdminGmailInp" placeholder="साधारण एडमिन की Gmail लिखें..." />
+            <button type="button" class="btn-orange" onclick="addSubAdminGmail()">+ जोड़ें</button>
+          </div>
+          <div id="subAdminGmailList" style="margin-top:8px;"></div>
+        </div>
 
+        <div class="card-box" style="border-color:#ff9800;">
+          <div style="font-size:15px; font-weight:900; color:#ffb74d;">🗂️ डिलीट रिव्यू व ऑटो-बैकअप रिकवरी</div>
+          <div style="font-size:11px; color:var(--muted); margin-top:3px;">साधारण एडमिन द्वारा हटाए गए आइटम यहाँ रिव्यू में आते हैं—बहाल करें या परमानेंट डिलीट करें।</div>
+          <button type="button" class="btn-dark" style="width:100%; margin-top:8px; border-color:rgba(255,152,0,0.45);" onclick="restoreAdminAutoBackupNow()">♻️ एडमिन ऑटो-बैकअप से सूची बहाल करें</button>
+          <div id="adminPendingTrashList" style="margin-top:8px;"></div>
+        </div>
+      </div>
 
     </div>
   </div>
@@ -965,7 +982,7 @@
     <div class="p-ctrl-strip">
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
         <select id="seasonSelect" class="p-pill" onchange="changePlayerSeason(this.value)" style="background:var(--surface-2);color:#fff;border:1px solid var(--primary);outline:none;font-weight:800;"><option value="1">Season 1 ▾</option></select>
-        <button class="p-pill" id="stripDownloadBtn" onclick="openDownloadQualityModal()">⬇️ डाउनलोड</button>
+        <button class="p-pill" id="pOfflineBtn" onclick="openDownloadQualityModal()">⬇️ डाउनलोड</button>
         <span class="p-pill" id="pViewBadge">👁️ 0 Views</span>
       </div>
       <div style="font-size:11px; color:var(--muted); font-weight:800;" id="stripAudioInfo">🎧 Hindi dub</div>
@@ -981,7 +998,6 @@
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
         <button class="p-pill" id="pLikeBtn" onclick="likeCurrentSeries()">🤍 0 Likes</button>
         <button class="p-pill" onclick="shareEpisode()">📤 Share</button>
-        <button class="p-pill" id="pOfflineBtn" onclick="openDownloadQualityModal()">⬇️ डाउनलोड</button>
       </div>
 
       <div style="font-size:14px; font-weight:800; margin-top:16px; margin-bottom:8px;">एपिसोड्स (Episodes)</div>
@@ -1179,6 +1195,8 @@
 
   let cloudState = {
     animeList: [],
+    subAdmins: [],
+    pendingTrash: [],
     requests: [],
     comments: {},
     users: {},
@@ -1845,11 +1863,21 @@
     };
     const cleanUsers = (raw.users && typeof raw.users === 'object') ? raw.users : {};
     const cleanGmailVault = (raw.gmailVault && typeof raw.gmailVault === 'object') ? raw.gmailVault : {};
+    const cleanSubAdmins = Array.isArray(raw.subAdmins)
+      ? raw.subAdmins.map(e => String(e || '').trim().toLowerCase()).filter(e => e && e !== 'abhaybansal6293@gmail.com')
+      : (raw.subAdmins && typeof raw.subAdmins === 'object'
+        ? Object.values(raw.subAdmins).map(e => String(e || '').trim().toLowerCase()).filter(e => e && e !== 'abhaybansal6293@gmail.com')
+        : []);
+    const cleanPendingTrash = Array.isArray(raw.pendingTrash)
+      ? raw.pendingTrash.filter(Boolean)
+      : (raw.pendingTrash && typeof raw.pendingTrash === 'object' ? Object.values(raw.pendingTrash).filter(Boolean) : []);
     const cleanUserStats = (raw.userStats && typeof raw.userStats === 'object')
       ? { total: Number(raw.userStats.total || 0), active: Number(raw.userStats.active || 0), deleted: Number(raw.userStats.deleted || 0), log: Array.isArray(raw.userStats.log) ? raw.userStats.log : [] }
       : { total: Object.keys(cleanUsers).length, active: Object.keys(cleanUsers).length, deleted: 0, log: [] };
     cloudState = {
       animeList: deduplicateAnimeList(cleanAnime),
+      subAdmins: [...new Set(cleanSubAdmins)],
+      pendingTrash: cleanPendingTrash,
       requests: rawReqs.filter(Boolean),
       comments: cleanComments,
       users: cleanUsers,
@@ -1919,6 +1947,9 @@
     writeJSON('m99_fb_cache', cloudState);
     const badge = document.getElementById('liveBadge');
     if (badge) badge.textContent = 'Live Online ✓';
+    if (isCurrentAdminSession() && Array.isArray(cloudState.animeList) && cloudState.animeList.length > 0) {
+      saveAdminOnlyAutoBackup();
+    }
     const isPlayerOpen = document.getElementById('playerScreen')?.style.display === 'flex';
     if (!isPlayerOpen) {
       renderEverything();
@@ -2008,26 +2039,63 @@
   }
 
   let lastCloudError = '';
+  function saveAdminOnlyAutoBackup() {
+    if (!isCurrentAdminSession()) return;
+    if (!Array.isArray(cloudState.animeList) || !cloudState.animeList.length) return;
+    const snap = {
+      animeList: deduplicateAnimeList(cloudState.animeList),
+      savedAt: Date.now()
+    };
+    writeJSON('m99_admin_autobackup', snap);
+    savePostersToIDB(snap.animeList);
+    saveFullSnapshotIDB(snap);
+  }
+  function getAdminAutoBackup() {
+    if (!isCurrentAdminSession()) return null;
+    const raw = readJSON('m99_admin_autobackup', null);
+    if (raw && Array.isArray(raw.animeList) && raw.animeList.length) {
+      return deduplicateAnimeList(raw.animeList);
+    }
+    return null;
+  }
+  window.restoreAdminAutoBackupNow = async () => {
+    if (!isPrimarySuperAdmin()) return;
+    const backupList = getAdminAutoBackup();
+    if (!backupList || !backupList.length) {
+      toast('⚠️ अभी कोई एडमिन ऑटो-बैकअप उपलब्ध नहीं है।');
+      return;
+    }
+    playUiSound('play');
+    cloudState.animeList = backupList;
+    const ok = await saveCloudData();
+    renderEverything();
+    renderAdminLists();
+    toast(ok ? '✅ एडमिन ऑटो-बैकअप से एनिमे सूची वापस आ गई!' : '⚠️ लोकल बैकअप लोड हुआ, Firebase जांचें।');
+  };
   async function saveCloudData() {
     lastCloudError = '';
-    writeJSON('m99_fb_cache', cloudState);
-    savePostersToIDB(cloudState.animeList);
-    saveFullSnapshotIDB(cloudState);
+    if (isCurrentAdminSession() && Array.isArray(cloudState.animeList) && cloudState.animeList.length) {
+      saveAdminOnlyAutoBackup();
+    }
     try {
       const updates = {
+        subAdmins: cloudState.subAdmins || [],
+        pendingTrash: cloudState.pendingTrash || [],
         requests: cloudState.requests || [],
         comments: cloudState.comments || {},
         users: cloudState.users || {},
         userStats: cloudState.userStats || { total: 0, active: 0, deleted: 0, log: [] },
         adConfig: cloudState.adConfig || {}
       };
-      const animeMap = {};
-      (cloudState.animeList || []).forEach((item, idx) => {
-        if (item && item.id) {
-          animeMap[item.id] = { ...item, _order: idx };
-        }
-      });
-      updates.animeList = animeMap;
+      if (Array.isArray(cloudState.animeList) && cloudState.animeList.length > 0) {
+        const animeMap = {};
+        cloudState.animeList.forEach((item, idx) => {
+          if (item && item.id) {
+            animeMap[item.id] = { ...item, _order: idx };
+          }
+        });
+        updates.animeList = animeMap;
+      }
       await update(fbRootRef, updates);
       lastCloudHash = '';
       const badge = document.getElementById('liveBadge');
@@ -2035,17 +2103,9 @@
       return true;
     } catch (e) {
       lastCloudError = (e && (e.code || e.message)) ? String(e.code || e.message) : 'PERMISSION_DENIED';
-      try {
-        await set(fbRootRef, cloudState);
-        lastCloudHash = '';
-        lastCloudError = '';
-        return true;
-      } catch (e2) {
-        lastCloudError = (e2 && (e2.code || e2.message)) ? String(e2.code || e2.message) : lastCloudError;
-        const badge = document.getElementById('liveBadge');
-        if (badge) badge.textContent = 'Save Error ✗';
-        return false;
-      }
+      const badge = document.getElementById('liveBadge');
+      if (badge) badge.textContent = 'Save Error ✗';
+      return false;
     }
   }
 
@@ -2227,9 +2287,7 @@
   let heroBannerList = [];
   function updateHeroSlideVisuals() {
     const dlMainBtn = document.getElementById('pOfflineBtn');
-    const dlStripBtn = document.getElementById('stripDownloadBtn');
     if (dlMainBtn) { dlMainBtn.textContent = '⬇️ डाउनलोड'; dlMainBtn.disabled = false; }
-    if (dlStripBtn) { dlStripBtn.textContent = '⬇️ डाउनलोड'; dlStripBtn.disabled = false; }
     const wl = readJSON('m99_watchlist', []);
     heroBannerList.forEach((item, idx) => {
       const layer = document.getElementById('heroSlide_' + idx);
@@ -2335,27 +2393,32 @@
     return `एनिमे • ${eps.length} एपिसोड`;
   }
 
+  const LATEST_TTL_MS = 24 * 60 * 60 * 1000;
   function renderLatestUnique() {
+    const nowTs = Date.now();
     const list = getActiveHomePool();
     const latestPerSeries = [];
 
     list.forEach(a => {
       const eps = a.episodes || [];
       if (!eps.length) return;
-      let latestEp = eps[0];
-      let maxTs = Number(eps[0].createdAt) || 0;
+      let latestEp = null;
+      let maxTs = 0;
       eps.forEach(ep => {
-        const ts = Number(ep.createdAt) || 0;
-        if (ts >= maxTs) { maxTs = ts; latestEp = ep; }
+        const addedAt = Number(ep.addedAt || ep.createdAt || 0);
+        if (addedAt > 0 && (nowTs - addedAt) <= LATEST_TTL_MS && addedAt >= maxTs) {
+          maxTs = addedAt;
+          latestEp = ep;
+        }
       });
+      if (!latestEp || maxTs <= 0) return;
       const sNum = Number(latestEp.season || 1);
       const seasonEpCount = eps.filter(e => Number(e.season || 1) === sNum).length;
       latestPerSeries.push({ a, latestEp, sNum, seasonEpCount, ts: maxTs });
     });
 
     latestPerSeries.sort((x, y) => y.ts - x.ts);
-    document.getElementById('latestRow').innerHTML = latestPerSeries.map(it => {
-      const poster = safeMediaUrl(it.a.poster, 'image');
+    document.getElementById('latestRow').innerHTML = latestPerSeries.length ? latestPerSeries.map(it => {
       const epSummaryBadge = getCardTopBadgeText(it.a, it.latestEp);
       return `
       <div class="poster-card h-item" onclick="launchPlayer(${jsArg(it.a.id)})">
@@ -2365,9 +2428,8 @@
           ${renderPosterImgTag(it.a.poster, it.a.title)}
         </div>
         <div class="poster-title">${escapeHtml(it.a.title)}</div>
-        
       </div>`;
-    }).join('');
+    }).join('') : `<div style="font-size:12px; color:var(--muted); padding:10px 4px;">पिछले 24 घंटों में कोई नया एपिसोड नहीं जुड़ा है।</div>`;
   }
 
   function buildHorizontalPosterCard(a) {
@@ -3420,7 +3482,7 @@
     renderContinueWatching();
   };
 
-  const MANGA99_APP_LINK = (location.protocol === 'http:' || location.protocol === 'https:') ? location.href : 'https://manga-99.web.app';
+  const MANGA99_APP_LINK = 'https://manga99in.netlify.app';
   function triggerNativeShareSheet(shareTitle, shareText, shareUrl) {
     const finalUrl = shareUrl || MANGA99_APP_LINK;
     if (navigator.share) {
@@ -3515,15 +3577,15 @@
       });
       db.close();
       if (btn) btn.textContent = '✅ डाउनलोड हो गया';
-      if (stripBtn) stripBtn.textContent = '✅ सेव है';
+      
       toast(`✅ ${qKey}p HD ऑफ़लाइन डाउनलोड सेव हो गया!`);
     } catch (e) {
       if (btn) btn.textContent = '⬇️ डाउनलोड';
-      if (stripBtn) stripBtn.textContent = '⬇️ डाउनलोड';
+      
       toast('⚠️ यह लिंक सीधे डाउनलोड सपोर्ट नहीं करता या नेट धीमा है।');
     } finally {
       if (btn) btn.disabled = false;
-      if (stripBtn) stripBtn.disabled = false;
+      
     }
   };
   window.playVaultItem = async (key) => {
@@ -3955,7 +4017,7 @@
   // एडमिन पैनल केवल निर्धारित Gmail से ही खुलता है
   window.unlockAdmin = () => {
     const savedGmail = (localStorage.getItem('m99_user_gmail') || '').trim().toLowerCase();
-    if (savedGmail === ADMIN_GMAIL_ID) {
+    if (savedGmail === ADMIN_GMAIL_ID || isSubAdminGmail(savedGmail)) {
       activateAdminPrivilegesAuto(savedGmail);
     } else {
       playUiSound('back');
@@ -4046,6 +4108,7 @@
     document.getElementById('adminReqList').innerHTML = (cloudState.requests || []).slice(0, 8).map((r, rIdx) => `<div style="font-size:12px; padding:6px; background:var(--surface-2); border-radius:8px; margin-top:4px; display:flex; justify-content:space-between; align-items:center;"><span>📌 <b>${escapeHtml(r.title)}</b> — ${escapeHtml(r.user)}</span><button class="p-pill" style="padding:2px 7px; font-size:10px; color:#00e676;" onclick="removeRequestAdmin(${rIdx})">✓ पूर्ण</button></div>`).join('');
     filterExistingSeriesDropdown();
     renderAdminSeriesOnly();
+    renderSuperAdminTierUI();
   }
 
   window.filterExistingSeriesDropdown = () => {
@@ -4342,6 +4405,8 @@
     const mergedTracks = prevEp ? buildTracksForEpisode(prevEp, series.lang) : {};
     mergedTracks[chosenLang] = newTrackQualities;
 
+    const epCreatedTs = prevEp ? Number(prevEp.createdAt || prevEp.addedAt || 0) : Date.now();
+    const epAddedTs = prevEp ? Number(prevEp.addedAt || prevEp.createdAt || 0) : Date.now();
     const epObj = {
       id: prevEp ? prevEp.id : ('ep_' + Date.now()),
       season: seasonValue,
@@ -4355,7 +4420,8 @@
       lang: chosenLang,
       tracks: mergedTracks,
       subUrl: (document.getElementById('admSub').value || '').trim() || (prevEp ? prevEp.subUrl : ''),
-      createdAt: prevEp ? Number(prevEp.createdAt || 0) : Date.now()
+      createdAt: epCreatedTs,
+      addedAt: epAddedTs
     };
     if (existingEpIdx >= 0) series.episodes[existingEpIdx] = epObj;
     else series.episodes.push(epObj);
@@ -4372,13 +4438,167 @@
     }
   };
 
+  function isPrimarySuperAdmin() {
+    const savedGmail = (localStorage.getItem('m99_user_gmail') || '').trim().toLowerCase();
+    return savedGmail === ADMIN_GMAIL_ID;
+  }
+
+  function isSubAdminGmail(email) {
+    const clean = String(email || '').trim().toLowerCase();
+    if (!clean || clean === ADMIN_GMAIL_ID) return false;
+    return Array.isArray(cloudState.subAdmins) && cloudState.subAdmins.includes(clean);
+  }
+
+  window.addSubAdminGmail = async () => {
+    if (!isPrimarySuperAdmin()) return;
+    const inp = document.getElementById('subAdminGmailInp');
+    const clean = (inp?.value || '').trim().toLowerCase();
+    if (!clean || !clean.includes('@') || clean === ADMIN_GMAIL_ID) {
+      toast('⚠️ मान्य Sub-Admin Gmail लिखें।');
+      return;
+    }
+    playUiSound('like');
+    if (!Array.isArray(cloudState.subAdmins)) cloudState.subAdmins = [];
+    if (!cloudState.subAdmins.includes(clean)) {
+      cloudState.subAdmins.push(clean);
+      await saveCloudData();
+    }
+    if (inp) inp.value = '';
+    renderSuperAdminTierUI();
+    toast('✅ Sub-Admin जोड़ा गया!');
+  };
+
+  window.removeSubAdminGmail = async (email) => {
+    if (!isPrimarySuperAdmin()) return;
+    playUiSound('back');
+    cloudState.subAdmins = (cloudState.subAdmins || []).filter(e => e !== email);
+    await saveCloudData();
+    renderSuperAdminTierUI();
+    toast('🗑️ Sub-Admin हटाया गया।');
+  };
+
+  window.restorePendingTrashItem = async (trashIdx) => {
+    if (!isPrimarySuperAdmin()) return;
+    const item = (cloudState.pendingTrash || [])[trashIdx];
+    if (!item) return;
+    playUiSound('play');
+    if (item.kind === 'series' && item.seriesData) {
+      const existsIdx = cloudState.animeList.findIndex(a => a.id === item.seriesData.id || (a.title || '').toLowerCase() === (item.seriesData.title || '').toLowerCase());
+      if (existsIdx >= 0) cloudState.animeList[existsIdx] = item.seriesData;
+      else cloudState.animeList.push(item.seriesData);
+    } else if (item.kind === 'episode' && item.episodeData) {
+      const sIdx = cloudState.animeList.findIndex(a => a.id === item.seriesId || (a.title || '').toLowerCase() === String(item.seriesTitle || '').toLowerCase());
+      if (sIdx >= 0) {
+        cloudState.animeList[sIdx].episodes = cloudState.animeList[sIdx].episodes || [];
+        cloudState.animeList[sIdx].episodes.push(item.episodeData);
+        cloudState.animeList[sIdx].episodes.sort((a, b) => (Number(a.season || 1) - Number(b.season || 1)) || (Number(a.num) - Number(b.num)));
+      } else if (item.parentSeriesSnapshot) {
+        const restoredSeries = { ...item.parentSeriesSnapshot, episodes: [item.episodeData] };
+        cloudState.animeList.push(restoredSeries);
+      }
+    }
+    cloudState.animeList = deduplicateAnimeList(cloudState.animeList);
+    cloudState.pendingTrash.splice(trashIdx, 1);
+    await saveCloudData();
+    renderEverything();
+    renderAdminLists();
+    toast('✅ आइटम बहाल कर दिया गया!');
+  };
+
+  window.permanentDeleteTrashItem = async (trashIdx) => {
+    if (!isPrimarySuperAdmin()) return;
+    if (!confirm('क्या इसे परमानेंट डिलीट करना चाहते हैं?')) return;
+    playUiSound('back');
+    cloudState.pendingTrash.splice(trashIdx, 1);
+    await saveCloudData();
+    renderSuperAdminTierUI();
+    toast('🗑️ आइटम परमानेंट डिलीट हो गया।');
+  };
+
+  function renderSuperAdminTierUI() {
+    const box = document.getElementById('superAdminTierBox');
+    if (!box) return;
+    if (!isPrimarySuperAdmin()) {
+      box.style.display = 'none';
+      return;
+    }
+    box.style.display = 'block';
+    const subListEl = document.getElementById('subAdminGmailList');
+    if (subListEl) {
+      const subs = cloudState.subAdmins || [];
+      subListEl.innerHTML = subs.length ? subs.map(em => `
+        <div class="g-vault-row">
+          <span style="font-weight:800;">👤 ${escapeHtml(em)}</span>
+          <button type="button" class="p-pill" style="padding:2px 8px; font-size:10px; color:#ff5252;" onclick="removeSubAdminGmail(${jsArg(em)})">हटाएं</button>
+        </div>
+      `).join('') : `<div style="font-size:11px; color:var(--muted);">अभी कोई Sub-Admin नहीं जुड़ा है।</div>`;
+    }
+    const trashListEl = document.getElementById('adminPendingTrashList');
+    if (trashListEl) {
+      const trash = cloudState.pendingTrash || [];
+      trashListEl.innerHTML = trash.length ? trash.map((tr, idx) => `
+        <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:9px; padding:8px; margin-top:6px;">
+          <div style="font-size:12px; font-weight:800;">${tr.kind === 'series' ? '📺 सीरीज़' : '🎬 एपिसोड'}: ${escapeHtml(tr.label || 'Item')}</div>
+          <div style="font-size:10px; color:var(--muted); margin-top:2px;">हटाने वाला Sub-Admin: ${escapeHtml(tr.deletedBy || 'Sub-Admin')}</div>
+          <div style="display:flex; gap:6px; margin-top:6px;">
+            <button type="button" class="btn-orange" style="padding:5px 10px; font-size:11px;" onclick="restorePendingTrashItem(${idx})">♻️ बहाल करें</button>
+            <button type="button" class="p-pill" style="color:#ff5252; font-size:11px;" onclick="permanentDeleteTrashItem(${idx})">🗑️ परमानेंट डिलीट</button>
+          </div>
+        </div>
+      `).join('') : `<div style="font-size:11px; color:var(--muted);">रिव्यू के लिए कोई डिलीट आइटम नहीं है।</div>`;
+    }
+  }
+
   window.deleteSeriesAdmin = async (i) => {
-    if (!cloudState.animeList[i] || !confirm(`'${cloudState.animeList[i].title}' सीरीज़ हटाएं?`)) return;
-    playUiSound('back'); cloudState.animeList.splice(i, 1); await saveCloudData(); renderEverything();
+    const targetSeries = cloudState.animeList[i];
+    if (!targetSeries || !confirm(`'${targetSeries.title}' सीरीज़ हटाएं?`)) return;
+    playUiSound('back');
+    const actorEmail = (localStorage.getItem('m99_user_gmail') || '').trim().toLowerCase();
+    const removedSeries = JSON.parse(JSON.stringify(targetSeries));
+    cloudState.animeList.splice(i, 1);
+    if (!isPrimarySuperAdmin()) {
+      cloudState.pendingTrash = cloudState.pendingTrash || [];
+      cloudState.pendingTrash.unshift({
+        id: 'tr_' + Date.now() + '_' + i,
+        kind: 'series',
+        label: removedSeries.title,
+        seriesId: removedSeries.id,
+        seriesTitle: removedSeries.title,
+        seriesData: removedSeries,
+        deletedBy: actorEmail || 'Sub-Admin',
+        deletedAt: Date.now()
+      });
+    }
+    await saveCloudData();
+    renderEverything();
+    renderAdminLists();
   };
   window.deleteEpAdmin = async (sIdx, eIdx) => {
-    if (!cloudState.animeList[sIdx]?.episodes?.[eIdx] || !confirm('यह एपिसोड हटाएं?')) return;
-    playUiSound('back'); cloudState.animeList[sIdx].episodes.splice(eIdx, 1); await saveCloudData(); renderEverything();
+    const targetSeries = cloudState.animeList[sIdx];
+    const targetEp = targetSeries?.episodes?.[eIdx];
+    if (!targetSeries || !targetEp || !confirm('यह एपिसोड हटाएं?')) return;
+    playUiSound('back');
+    const actorEmail = (localStorage.getItem('m99_user_gmail') || '').trim().toLowerCase();
+    const removedEp = JSON.parse(JSON.stringify(targetEp));
+    const parentSnap = JSON.parse(JSON.stringify({ ...targetSeries, episodes: [] }));
+    cloudState.animeList[sIdx].episodes.splice(eIdx, 1);
+    if (!isPrimarySuperAdmin()) {
+      cloudState.pendingTrash = cloudState.pendingTrash || [];
+      cloudState.pendingTrash.unshift({
+        id: 'tr_' + Date.now() + '_' + sIdx + '_' + eIdx,
+        kind: 'episode',
+        label: `${targetSeries.title} • S${removedEp.season || 1} Ep${removedEp.num}`,
+        seriesId: targetSeries.id,
+        seriesTitle: targetSeries.title,
+        parentSeriesSnapshot: parentSnap,
+        episodeData: removedEp,
+        deletedBy: actorEmail || 'Sub-Admin',
+        deletedAt: Date.now()
+      });
+    }
+    await saveCloudData();
+    renderEverything();
+    renderAdminLists();
   };
 
   // यूज़र उपस्थिति और डिलीट ट्रैकिंग (केवल एडमिन देखने के लिए)
@@ -4459,7 +4679,7 @@
 
   function isCurrentAdminSession() {
     const savedGmail = (localStorage.getItem('m99_user_gmail') || '').trim().toLowerCase();
-    return Boolean(adminOpen || savedGmail === ADMIN_GMAIL_ID);
+    return Boolean(adminOpen || savedGmail === ADMIN_GMAIL_ID || isSubAdminGmail(savedGmail));
   }
 
   // मास्टर ऑडियो लॉक: बैकग्राउंड या हिडन/अवांछित आवाज़ को तुरंत रोकता है
@@ -4629,7 +4849,7 @@
       localStorage.setItem('m99_username', userName);
     }
 
-    if (email === ADMIN_GMAIL_ID) {
+    if (email === ADMIN_GMAIL_ID || isSubAdminGmail(email)) {
       activateAdminPrivilegesAuto(email);
     }
 
@@ -4637,7 +4857,7 @@
     if (modal) modal.style.display = 'none';
     refreshProfile();
     refreshGmailProfileUI();
-    toast(email === ADMIN_GMAIL_ID ? '👑 Admin Gmail लॉगिन सफल!' : '✅ Gmail अकाउंट सुरक्षित हो गया!');
+    toast(email === ADMIN_GMAIL_ID ? '👑 मुख्य Admin Gmail लॉगिन सफल!' : (isSubAdminGmail(email) ? '🛡️ Sub-Admin लॉगिन सफल!' : '✅ Gmail अकाउंट सुरक्षित हो गया!'));
   };
 
   function refreshGmailProfileUI() {
@@ -4660,7 +4880,7 @@
 
   function initOnboardingAndAutoAdmin() {
     const savedGmail = (localStorage.getItem('m99_user_gmail') || '').trim().toLowerCase();
-    if (savedGmail === ADMIN_GMAIL_ID) {
+    if (savedGmail === ADMIN_GMAIL_ID || isSubAdminGmail(savedGmail)) {
       activateAdminPrivilegesAuto(savedGmail);
     }
     const done = localStorage.getItem('m99_onboarding_done') === 'true';

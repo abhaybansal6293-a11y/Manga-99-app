@@ -947,7 +947,7 @@
     </div>
 
     <div class="video-stage" id="videoStage">
-      <video id="mainVideo" controls playsinline webkit-playsinline preload="auto" onloadedmetadata="hideFastLoader()" onloadeddata="hideFastLoader()" oncanplay="hideFastLoader()" oncanplaythrough="hideFastLoader()" onseeked="hideFastLoader()" ontimeupdate="hideFastLoader(); onVideoProgress()" onended="onVideoComplete()" onwaiting="onVideoBuffering()" onstalled="onVideoBuffering()" onplaying="hideFastLoader()" onerror="videoPlaybackError()"><track id="mainSubtitleTrack" kind="subtitles" srclang="hi" label="Subtitles" /></video>
+      <video id="mainVideo" controls playsinline webkit-playsinline disablepictureinpicture disableremoteplayback preload="auto" onloadedmetadata="hideFastLoader()" onloadeddata="hideFastLoader()" oncanplay="hideFastLoader()" oncanplaythrough="hideFastLoader()" onseeked="hideFastLoader()" ontimeupdate="hideFastLoader(); onVideoProgress()" onended="onVideoComplete()" onwaiting="onVideoBuffering()" onstalled="onVideoBuffering()" onplaying="hideFastLoader()" onerror="videoPlaybackError()"><track id="mainSubtitleTrack" kind="subtitles" srclang="hi" label="Subtitles" /></video>
       <iframe id="mainEmbedFrame" style="display:none; position:relative; z-index:26; width:100%; height:100%; border:none; background:#000;" allowfullscreen allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>
 
       <div class="buffering-center-box" id="fastLoaderPill">
@@ -1680,7 +1680,7 @@
   });
 
   window.addEventListener('pagehide', () => {
-    forceStopAllPlayerAudio();
+    stopPlaybackWhenAppLeaves();
   });
 
   document.addEventListener('fullscreenchange', () => {
@@ -3514,56 +3514,65 @@
   }
 
   function hardStopVideoAudio(v) {
-    videoSessionToken++;
-    const allVideos = [v || document.getElementById('mainVideo'), ...Array.from(document.querySelectorAll('video'))].filter(Boolean);
-    const uniqueVideos = [...new Set(allVideos)];
-    uniqueVideos.forEach(target => {
+    // Invalidate every outstanding play() completion before touching media.
+    const stopToken = ++videoSessionToken;
+    clearTimeout(bufferRecoveryTimer);
+
+    const allMedia = [
+      v || document.getElementById('mainVideo'),
+      ...Array.from(document.querySelectorAll('video, audio'))
+    ].filter(Boolean);
+    const uniqueMedia = [...new Set(allMedia)];
+
+    uniqueMedia.forEach(target => {
       try {
+        target.autoplay = false;
+        target.defaultMuted = true;
         target.muted = true;
         target.volume = 0;
-        target.defaultMuted = true;
-        target.autoplay = false;
         target.pause();
+
+        // Detach streams and every possible source so the browser/WebView
+        // cannot continue decoding buffered audio after the player is closed.
         try { target.currentTime = 0; } catch (e) {}
-        const srcNodes = target.querySelectorAll('source');
-        srcNodes.forEach(s => {
-          try { s.removeAttribute('src'); s.remove(); } catch (e) {}
+        try { if ('srcObject' in target) target.srcObject = null; } catch (e) {}
+        target.querySelectorAll('source').forEach(source => {
+          source.removeAttribute('src');
+          source.remove();
         });
         target.removeAttribute('src');
         target.removeAttribute('autoplay');
         target.src = '';
-        target.load();
+        try { target.load(); } catch (e) {}
       } catch (e) {}
     });
+
+    // Embedded players can keep their own audio pipeline alive unless their
+    // browsing context is explicitly navigated away from the media page.
     const embF = document.getElementById('mainEmbedFrame');
     if (embF) {
       try {
-        embF.setAttribute('src', 'about:blank');
-        embF.src = 'about:blank';
         embF.style.display = 'none';
+        embF.src = 'about:blank';
+        embF.setAttribute('src', 'about:blank');
       } catch (e) {}
     }
-    // Mobile WebView/Chrome delayed audio buffer killer (runs multiple sweeps after closing)
-    [60, 220, 600].forEach(delay => {
-      setTimeout(() => {
-        if (document.getElementById('playerScreen')?.style.display === 'flex' && !document.hidden) return;
-        uniqueVideos.forEach(target => {
-          try {
-            target.muted = true;
-            target.volume = 0;
-            target.pause();
-            if (target.getAttribute('src')) {
-              target.removeAttribute('src');
-              target.src = '';
-              target.load();
-            }
-          } catch (e) {}
-        });
-      }, delay);
-    });
-    if (pendingPlayPromise && typeof pendingPlayPromise.then === 'function') {
-      pendingPlayPromise.then(() => {
-        uniqueVideos.forEach(target => {
+
+    // Close Picture-in-Picture if a browser/WebView has opened it.
+    try {
+      if (document.pictureInPictureElement && document.exitPictureInPicture) {
+        document.exitPictureInPicture().catch(() => {});
+      }
+    } catch (e) {}
+
+    // A delayed play() promise from the old episode must never stop a newer
+    // episode after the user has reopened the player.
+    const oldPlayPromise = pendingPlayPromise;
+    pendingPlayPromise = null;
+    if (oldPlayPromise && typeof oldPlayPromise.then === 'function') {
+      oldPlayPromise.then(() => {
+        if (videoSessionToken !== stopToken) return;
+        uniqueMedia.forEach(target => {
           try { target.pause(); target.muted = true; target.volume = 0; } catch (e) {}
         });
       }).catch(() => {});
@@ -3583,6 +3592,8 @@
 
   window.closePlayer = (fromPop = false) => {
     if (!fromPop) playUiSound('back');
+    // Invalidate pending playback and stop every media source before hiding UI.
+    forceStopAllPlayerAudio();
     exitLandscapeFull();
     stopAutoplay();
     const v = document.getElementById('mainVideo');
@@ -4914,25 +4925,21 @@
     forceStopAllPlayerAudio();
   });
 
+  function stopPlaybackWhenAppLeaves() {
+    // Stop both native video and embedded playback when the app is backgrounded.
+    forceStopAllPlayerAudio();
+    pausedVideoOnTabSwitch = false;
+    try {
+      if (audioCtx && audioCtx.state === 'running') audioCtx.suspend().catch(() => {});
+    } catch (e) {}
+  }
+
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      const v = document.getElementById('mainVideo');
-      if (v) {
-        hardStopVideoAudio(v);
-      }
-    } else {
-      const v = document.getElementById('mainVideo');
-      const pScreen = document.getElementById('playerScreen');
-      if (v && pScreen && pScreen.style.display === 'flex') {
-        v.muted = false;
-        v.volume = 1;
-        if (pausedVideoOnTabSwitch && v.src) {
-          pausedVideoOnTabSwitch = false;
-          safePlayVideo(v);
-        }
-      }
-    }
+    if (document.hidden) stopPlaybackWhenAppLeaves();
+    // Deliberately do not auto-resume when the app returns to the foreground.
+    // The viewer must press Play again, preventing unexpected background audio.
   });
+  window.addEventListener('freeze', stopPlaybackWhenAppLeaves);
 
   const ADMIN_GMAIL_ID = 'abhaybansal6293@gmail.com';
   let gmailAuthMode = 'signup';
@@ -4946,18 +4953,13 @@
     return Boolean(adminOpen || savedGmail === ADMIN_GMAIL_ID || isSubAdminGmail(savedGmail));
   }
 
-  // Keep the main video from playing in the background without interrupting
-  // other app audio elements or embedded media with a high-frequency polling loop.
+  // Compatibility guard for any player state change that leaves the player hidden.
   function enforceMasterAudioClean() {
     const pScreen = document.getElementById('playerScreen');
-    const v = document.getElementById('mainVideo');
-    const isPlayerVisible = pScreen && pScreen.style.display === 'flex' && !document.hidden;
-    if (v && !isPlayerVisible) {
-      try { v.muted = true; v.volume = 0; v.pause(); } catch (e) {}
+    if (!pScreen || pScreen.style.display !== 'flex' || document.hidden) {
+      forceStopAllPlayerAudio();
     }
   }
-  document.addEventListener('visibilitychange', enforceMasterAudioClean);
-  window.addEventListener('pagehide', enforceMasterAudioClean);
 
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('button, .nav-btn, .poster-card, .ep-pill-btn');

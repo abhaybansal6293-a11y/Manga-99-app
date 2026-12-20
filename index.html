@@ -316,22 +316,36 @@
       padding: 6px 12px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer;
     }
     .stage-gear-menu {
-      position: absolute; top: 44px; right: 12px; width: 255px; max-width: 88%;
-      background: rgba(16, 18, 26, 0.97); border: 1px solid var(--primary);
-      border-radius: 12px; padding: 10px; z-index: 48; display: none;
+      position: absolute; top: 38px; right: 10px; width: 215px; max-width: 78%;
+      max-height: 175px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain; touch-action: pan-y;
+      background: rgba(16, 18, 26, 0.98); border: 1px solid var(--primary);
+      border-radius: 11px; padding: 8px; z-index: 48; display: none;
       box-shadow: 0 12px 32px rgba(0,0,0,0.88);
     }
     .stage-gear-menu.open { display: block; }
-    .sg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .sg-grid { display: grid; grid-template-columns: 1fr; gap: 4px; }
+    .sg-tabs {
+      display: flex; gap: 4px; margin-bottom: 6px; border-bottom: 1px solid var(--border);
+      padding-bottom: 5px; position: sticky; top: -8px; background: rgba(16, 18, 26, 0.99); z-index: 2;
+    }
+    .sg-tab-btn {
+      flex: 1; background: rgba(255,255,255,0.06); border: 1px solid var(--border);
+      color: var(--muted); font-size: 10.5px; font-weight: 800; padding: 4px 3px;
+      border-radius: 6px; cursor: pointer; text-align: center; min-height: 26px;
+    }
+    .sg-tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .sg-panel { display: none; max-height: 112px; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding-right: 2px; }
+    .sg-panel.active { display: block; }
     .sg-col-title {
-      font-size: 10px; font-weight: 900; color: var(--primary); text-transform: uppercase;
-      border-bottom: 1px solid var(--border); padding-bottom: 4px; margin-bottom: 5px;
+      font-size: 9.5px; font-weight: 900; color: var(--primary); text-transform: uppercase;
+      border-bottom: 1px solid var(--border); padding-bottom: 3px; margin-bottom: 4px;
     }
     .sg-opt {
       width: 100%; text-align: left; background: rgba(255,255,255,0.06); border: 1px solid transparent;
-      color: #fff; font-size: 11px; font-weight: 800; padding: 6px 7px; border-radius: 7px;
-      margin-bottom: 4px; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
-      min-height: 28px;
+      color: #fff; font-size: 11px; font-weight: 800; padding: 4.5px 7px; border-radius: 6px;
+      margin-bottom: 3px; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+      min-height: 24px;
     }
     .sg-opt.active { background: rgba(255,94,0,0.24); border-color: var(--primary); color: #ffb74d; }
     .buffering-center-box {
@@ -487,9 +501,7 @@
 
     /* --- ULTRA-FAST PERFORMANCE & GPU RENDERING --- */
     .poster-card, .trend-item, .hist-card {
-      content-visibility: auto;
-      contain-intrinsic-size: 136px 225px;
-      will-change: transform;
+      transform: translateZ(0);
     }
     .hero-slide-layer, .yt-overlay, .video-stage {
       transform: translateZ(0);
@@ -609,6 +621,31 @@
       background: rgba(255, 94, 0, 0.16);
     }
 
+
+    /* हिस्ट्री टैब 3 सेक्शन (टैप / स्वाइप स्विचर) */
+    .hist-subtabs {
+      display: flex; gap: 6px; padding: 12px 14px 8px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg); position: sticky; top: 55px; z-index: 90;
+    }
+    .hist-subtab-btn {
+      flex: 1; background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--muted); padding: 9px 6px; border-radius: 10px;
+      font-size: 12px; font-weight: 800; cursor: pointer; text-align: center;
+      white-space: nowrap; transition: all 0.2s ease;
+    }
+    .hist-subtab-btn.active {
+      background: var(--primary); color: #fff; border-color: var(--primary);
+      box-shadow: 0 4px 14px rgba(255,94,0,0.35);
+    }
+    .hist-subpanel { display: none; min-height: 55vh; }
+    .hist-subpanel.active { display: block; }
+    #commentsDrawerBox {
+      display: none; margin-top: 12px; padding: 12px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+    #commentsDrawerBox.open { display: block; }
   </style>
 </head>
 <body>
@@ -685,20 +722,34 @@
     </div>
   </div>
 
-  <!-- टैब 3: हिस्ट्री और ऑफ़लाइन डाउनलोड -->
+  <!-- टैब 3: हिस्ट्री, ऑफ़लाइन डाउनलोड और जॉनर (3 स्वाइप/टैप सेक्शन) -->
   <div id="tabHistory" class="tab-page">
-    <div class="sec-head" id="animeHistoryHeader">
-      <div class="sec-title">🕒 देखने का इतिहास (Anime History)</div>
-      <button class="p-pill" onclick="clearAllHistory()">सब साफ़ करें</button>
+    <div class="hist-subtabs" id="histSubTabsBar">
+      <button type="button" class="hist-subtab-btn active" id="hSubBtn_hist" onclick="switchHistorySubTab('hist')">🕒 हिस्ट्री</button>
+      <button type="button" class="hist-subtab-btn" id="hSubBtn_dl" onclick="switchHistorySubTab('dl')">⬇️ डाउनलोड</button>
+      <button type="button" class="hist-subtab-btn" id="hSubBtn_genre" onclick="switchHistorySubTab('genre')">🎭 जॉनर</button>
     </div>
-    <div id="fullHistoryList"></div>
 
-    <div class="sec-head"><div class="sec-title">⬇️ ऑफ़लाइन डाउनलोड (Offline Vault)</div></div>
-    <div id="offlineVaultList" style="padding:0 14px;"></div>
+    <div id="histSwipeWrap">
+      <div class="hist-subpanel active" id="hPanel_hist">
+        <div class="sec-head" id="animeHistoryHeader">
+          <div class="sec-title">🕒 देखने का इतिहास (Anime History)</div>
+          <button class="p-pill" onclick="clearAllHistory()">सब साफ़ करें</button>
+        </div>
+        <div id="fullHistoryList"></div>
+      </div>
 
-    <div class="sec-head"><div class="sec-title">🎭 जॉनर के अनुसार देखें (Genres)</div></div>
-    <div class="chip-bar" id="historyGenreChips"></div>
-    <div class="grid-2" id="historyGenreGrid"></div>
+      <div class="hist-subpanel" id="hPanel_dl">
+        <div class="sec-head"><div class="sec-title">⬇️ ऑफ़लाइन डाउनलोड (Offline Vault)</div></div>
+        <div id="offlineVaultList" style="padding:0 14px;"></div>
+      </div>
+
+      <div class="hist-subpanel" id="hPanel_genre">
+        <div class="sec-head"><div class="sec-title">🎭 जॉनर के अनुसार देखें (Genres)</div></div>
+        <div class="chip-bar" id="historyGenreChips"></div>
+        <div class="grid-2" id="historyGenreGrid"></div>
+      </div>
+    </div>
   </div>
 
   <!-- टैब 4: प्रोफाइल और सेटिंग्स -->
@@ -717,7 +768,7 @@
         </div>
         <button class="btn-orange" onclick="shareApp()">📤 ऐप शेयर करें</button>
       </div>
-      <button class="btn-dark" style="width:100%; margin-top:12px; border-color:rgba(255,94,0,0.45);" onclick="openAuthModal()">अकाउंट बनाएं / लॉगिन करें</button>
+      <button class="btn-dark" style="width:100%; margin-top:12px; border-color:rgba(255,94,0,0.45);" onclick="openGmailOnboardingModal('login')">अकाउंट बनाएं / लॉगिन करें</button>
     </div>
 
     <div class="card-box">
@@ -726,22 +777,6 @@
         <span style="font-size:11px; color:var(--primary); font-weight:800;" id="watchlistCountLabel">0 Saved</span>
       </div>
       <div class="h-row" style="padding:0;" id="profileWatchlistRow"></div>
-    </div>
-
-
-    <div class="card-box" id="gmailAccountCard" style="border-color:rgba(255,94,0,0.35);">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-        <div>
-          <div style="font-size:14px; font-weight:900;">📧 Gmail अकाउंट व रिकवरी</div>
-          <div style="font-size:11px; color:var(--muted); margin-top:2px;" id="gmailAccountStatusText">Guest Mode • रिकवर करने के लिए Gmail जोड़ें</div>
-        </div>
-        <button type="button" class="btn-orange" id="gmailOpenBtn" onclick="openGmailOnboardingModal('login')">Gmail Login</button>
-      </div>
-      <div id="adminGmailVaultSection" style="display:none; margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
-        <div style="font-size:13px; font-weight:900; color:var(--gold);">🔐 Admin Gmail Security Vault (केवल एडमिन के लिए)</div>
-        <div style="font-size:11px; color:var(--muted); margin-top:2px;">सभी यूज़र्स की Gmail IDs यहाँ सुरक्षित रहती हैं।</div>
-        <div id="adminGmailVaultList" style="margin-top:6px; max-height:160px; overflow-y:auto;"></div>
-      </div>
     </div>
 
     <div class="card-box">
@@ -831,8 +866,8 @@
         <button class="btn-orange" style="width:100%; margin-top:12px; justify-content:center; padding:12px;" onclick="publishEpisode()">🚀 एपिसोड पब्लिश / अपडेट करें</button>
       </div>
 
-      <!-- Ad Customize & 24h Ad-Free Control -->
-      <div class="card-box" style="border-color:var(--primary);">
+      <!-- Ad Customize & 24h Ad-Free Control (केवल मुख्य एडमिन के लिए) -->
+      <div class="card-box" id="superAdminAdBox" style="border-color:var(--primary); display:none;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <div style="font-size:15px; font-weight:900; color:var(--primary);">📢 Ad Customize (24-Hour Ad-Free पास)</div>
           <button class="btn-orange" id="admMasterAdBtn" onclick="toggleMasterAdSystem()">OFF (बंद है)</button>
@@ -953,23 +988,31 @@
           <div class="yt-bottom-row">
             <span id="ytTimeLabel">00:00 / 00:00</span>
             <div style="display:flex; gap:6px; align-items:center;">
-              <button class="yt-pill" id="speedBtn" onclick="event.stopPropagation(); cycleSpeed()">1x</button>
               <button class="yt-pill" id="fullToggleBtn" onclick="event.stopPropagation(); toggleLandscapeFull()">⛶ Full</button>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- वीडियो स्क्रीन के अंदर ही खुलने वाला Gear (⚙️) क्वालिटी व भाषा मेनू -->
+      <!-- वीडियो स्क्रीन के अंदर ही खुलने वाला Gear (⚙️) 3-टैब मेनू: क्वालिटी | भाषा | स्पीड -->
       <div class="stage-gear-menu" id="qualityMenu" onclick="event.stopPropagation()">
+        <div class="sg-tabs">
+          <button type="button" class="sg-tab-btn active" id="sgTabBtn_quality" onclick="switchGearTab('quality', event)">क्वालिटी</button>
+          <button type="button" class="sg-tab-btn" id="sgTabBtn_lang" onclick="switchGearTab('lang', event)">भाषा</button>
+          <button type="button" class="sg-tab-btn" id="sgTabBtn_speed" onclick="switchGearTab('speed', event)">स्पीड</button>
+        </div>
         <div class="sg-grid">
-          <div>
-            <div class="sg-col-title">📺 क्वालिटी</div>
+          <div class="sg-panel active" id="sgPanel_quality">
+            <div class="sg-col-title">क्वालिटी</div>
             <div id="gearQualityCol"></div>
           </div>
-          <div>
-            <div class="sg-col-title">🎧 भाषा (Audio)</div>
+          <div class="sg-panel" id="sgPanel_lang">
+            <div class="sg-col-title">भाषा (Audio)</div>
             <div id="gearLangCol"></div>
+          </div>
+          <div class="sg-panel" id="sgPanel_speed">
+            <div class="sg-col-title">स्पीड</div>
+            <div id="gearSpeedCol"></div>
           </div>
         </div>
       </div>
@@ -995,9 +1038,22 @@
         <span style="font-size:12px; color:var(--muted);" id="pSubText">Season 1 • Hindi dub</span>
       </div>
 
-      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; align-items:center;">
         <button class="p-pill" id="pLikeBtn" onclick="likeCurrentSeries()">🤍 0 Likes</button>
         <button class="p-pill" onclick="shareEpisode()">📤 Share</button>
+        <button class="p-pill" id="pCommentToggleBtn" onclick="toggleCommentsDrawer()">💬 कमेंट (0)</button>
+      </div>
+
+      <div id="commentsDrawerBox">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <div style="font-size:14px; font-weight:800;" id="commentsHeaderTitle">कमेंट्स (0)</div>
+          <button type="button" class="p-pill" style="padding:3px 9px; font-size:11px;" onclick="toggleCommentsDrawer()">✕ बंद करें</button>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <input type="text" class="inp" style="margin-top:0;" id="commentInp" placeholder="अपना कमेंट लिखें..." />
+          <button class="btn-orange" onclick="addComment()">भेजें</button>
+        </div>
+        <div id="commentsContainer" style="margin-top:8px;"></div>
       </div>
 
       <div style="font-size:14px; font-weight:800; margin-top:16px; margin-bottom:8px;">एपिसोड्स (Episodes)</div>
@@ -1005,13 +1061,6 @@
 
       <div style="font-size:14px; font-weight:800; margin-top:18px; margin-bottom:8px;">✨ मिलते-जुलते एनिमे</div>
       <div class="h-row" style="padding:0;" id="similarRow"></div>
-
-      <div style="font-size:14px; font-weight:800; margin-top:16px; margin-bottom:8px;" id="commentsHeaderTitle">कमेंट्स (0)</div>
-      <div style="display:flex; gap:8px;">
-        <input type="text" class="inp" style="margin-top:0;" id="commentInp" placeholder="अपना कमेंट लिखें..." />
-        <button class="btn-orange" onclick="addComment()">भेजें</button>
-      </div>
-      <div id="commentsContainer" style="margin-top:8px;"></div>
     </div>
   </div>
 
@@ -1036,7 +1085,7 @@
 
 
   <!-- एक बार दिखने वाली वेलकम / Google with Gmail सीधा लॉगिन व गेस्ट स्क्रीन -->
-  <div id="gmailOnboardingModal">
+  <div id="gmailOnboardingModal" onclick="if(event.target===this) { this.style.display='none'; }">
     <div class="g-onboard-card">
       <div class="splash-badge" style="width:52px; height:52px; font-size:20px; margin:0 auto 10px;">99</div>
       <div style="font-size:19px; font-weight:900;">MANGA 99 में आपका स्वागत है</div>
@@ -1054,22 +1103,6 @@
       <button type="button" class="btn-dark" style="width:100%; margin-top:10px; padding:10px;" onclick="chooseGuestModeOnce()">
         👤 Guest के रूप में जारी रखें (दोबारा नहीं दिखेगा)
       </button>
-    </div>
-  </div>
-
-  <!-- लोकल सुरक्षित खाता मोडल -->
-  <div id="authModal">
-    <div class="auth-box">
-      <div class="splash-badge" style="width:56px; height:56px; font-size:22px; margin:0 auto 10px; animation:none;">99</div>
-      <h2 style="font-size:20px; font-weight:900;">MANGA 99</h2>
-      <p style="font-size:12px; color:var(--muted); margin-top:4px;">अपना प्रोफाइल नाम और पासवर्ड सेट करें</p>
-      <input type="text" class="inp" id="authUser" placeholder="अपना नाम लिखें" />
-      <input type="password" class="inp" id="authPass" placeholder="पासवर्ड लिखें" />
-      <div class="row-2" style="margin-top:12px;">
-        <button class="btn-orange" style="justify-content:center;" onclick="handleAuth('login')">लॉगिन करें</button>
-        <button class="btn-dark" onclick="handleAuth('signup')">अकाउंट बनाएं</button>
-      </div>
-      <button class="p-pill" style="width:100%; margin-top:10px;" onclick="continueAsGuest()">गेस्ट के रूप में जारी रखें</button>
     </div>
   </div>
 
@@ -1749,46 +1782,26 @@
   }
 
   function deduplicateAnimeList(list) {
-    const map = new Map();
-    (list || []).forEach(item => {
-      const key = (item.title || '').trim().toLowerCase();
-      if (!key) return;
-      if (!map.has(key)) {
-        map.set(key, { ...item, episodes: [...(item.episodes || [])] });
-      } else {
-        const existing = map.get(key);
-        if (item.poster) existing.poster = item.poster;
-        if (item.trailerUrl && !existing.trailerUrl) existing.trailerUrl = item.trailerUrl;
-        existing.likes = Math.max(Number(existing.likes || 0), Number(item.likes || 0));
-        existing.views = Math.max(Number(existing.views || 0), Number(item.views || 0));
-        (item.episodes || []).forEach(ep => {
-          const sNum = Number(ep.season || 1);
-          const epDup = existing.episodes.findIndex(e => Number(e.season || 1) === sNum && Number(e.num) === Number(ep.num));
-          if (epDup >= 0) {
-            const prevEp = existing.episodes[epDup];
-            const mergedTracks = {
-              ...buildTracksForEpisode(prevEp, existing.lang),
-              ...buildTracksForEpisode(ep, item.lang)
-            };
-            existing.episodes[epDup] = {
-              ...prevEp,
-              ...ep,
-              url1080: ep.url1080 || prevEp.url1080 || '',
-              url720: ep.url720 || prevEp.url720 || '',
-              url480: ep.url480 || prevEp.url480 || '',
-              url: ep.url || prevEp.url || '',
-              subUrl: ep.subUrl || prevEp.subUrl || '',
-              season: sNum,
-              tracks: mergedTracks
-            };
-          } else {
-            existing.episodes.push({ ...ep, season: sNum, tracks: buildTracksForEpisode(ep, item.lang) });
-          }
-        });
-        existing.episodes.sort((a, b) => (Number(a.season || 1) - Number(b.season || 1)) || (Number(a.num) - Number(b.num)));
-      }
+    // Keep separate series even when their display titles match. Stable IDs are
+    // the only safe identity for cloud records; title-based merging lost data.
+    const byId = new Map();
+    (Array.isArray(list) ? list : []).forEach((item, idx) => {
+      if (!item || typeof item !== 'object') return;
+      const title = String(item.title || '').trim();
+      const id = String(item.id || ('anm_' + title.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 48) + '_' + idx));
+      const episodes = (Array.isArray(item.episodes) ? item.episodes : []).filter(Boolean).map((ep, eIdx) => ({
+        ...ep,
+        id: String(ep.id || (id + '_s' + Number(ep.season || 1) + '_e' + Number(ep.num || (eIdx + 1)) + '_' + eIdx)),
+        season: Number(ep.season || 1),
+        tracks: buildTracksForEpisode(ep, item.lang)
+      }));
+      const seenEpisodes = new Map();
+      episodes.forEach(ep => seenEpisodes.set(ep.id, ep));
+      const clean = { ...item, id, title: title || 'Anime', episodes: Array.from(seenEpisodes.values()) };
+      clean.episodes.sort((a, b) => (Number(a.season || 1) - Number(b.season || 1)) || (Number(a.num) - Number(b.num)));
+      byId.set(id, clean);
     });
-    return Array.from(map.values());
+    return Array.from(byId.values());
   }
 
   function normalizeFirebaseData(raw) {
@@ -1810,7 +1823,7 @@
         const u480 = pTrack['480'] || e.url480 || e.url2 || '';
         const uEmbed = e.embedUrl || '';
         return {
-          id: e.id || ('ep_' + idx + '_' + eIdx),
+          id: e.id || ((item.id || ('anm_' + String(item.title || 'anime').toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + idx)) + '_s' + Number(e.season || 1) + '_e' + Number(e.num || (eIdx + 1)) + '_' + eIdx),
           season: Number(e.season || 1),
           num: Number(e.num || (eIdx + 1)),
           title: e.title || '',
@@ -1822,13 +1835,15 @@
           lang: primaryLang,
           tracks,
           subUrl: e.subUrl || '',
+          likes: Math.max(0, Number(e.likes || 0)),
+          views: Math.max(0, Number(e.views || 0)),
           createdAt: e.createdAt || (Date.now() - eIdx * 1000)
         };
       });
       eps.sort((a, b) => (Number(a.season || 1) - Number(b.season || 1)) || (Number(a.num) - Number(b.num)));
       const gArr = Array.isArray(item.genres) && item.genres.length ? item.genres : [item.mood || 'एक्शन'];
       return {
-        id: item.id || ('anm_' + idx),
+        id: item.id || ('anm_' + String(item.title || 'anime').toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 48) + '_' + idx),
         title: item.title || 'Anime',
         poster: item.poster || '',
         status: item.status || 'Completed',
@@ -1860,7 +1875,14 @@
       headline: String(rawAd.headline || '1 Ad = 24 Hours Ad-Free • Watch Anime').trim()
     };
     const cleanUsers = (raw.users && typeof raw.users === 'object') ? raw.users : {};
-    const cleanGmailVault = (raw.gmailVault && typeof raw.gmailVault === 'object') ? raw.gmailVault : {};
+    const cleanGmailVault = {};
+    if (raw.gmailVault && typeof raw.gmailVault === 'object') {
+      Object.entries(raw.gmailVault).forEach(([key, entry]) => {
+        if (!entry || typeof entry !== 'object') return;
+        const { password, pass, ...safeEntry } = entry;
+        cleanGmailVault[key] = safeEntry;
+      });
+    }
     const cleanSubAdmins = Array.isArray(raw.subAdmins)
       ? raw.subAdmins.map(e => String(e || '').trim().toLowerCase()).filter(e => e && e !== 'abhaybansal6293@gmail.com')
       : (raw.subAdmins && typeof raw.subAdmins === 'object'
@@ -1929,7 +1951,9 @@
   }
 
   let lastCloudHash = '';
+  let cloudListenerRevision = 0;
   onValue(fbRootRef, (snapshot) => {
+    cloudListenerRevision += 1;
     const val = snapshot.val();
     const rawJson = JSON.stringify(val || {});
     if (rawJson === lastCloudHash) return;
@@ -1958,10 +1982,14 @@
       const updated = cloudState.animeList.find(x => x.id === curAnime.id);
       if (updated) {
         curAnime = updated;
-        document.getElementById('pViewBadge').textContent = `👁️ ${Number(curAnime.views || 0)} Views`;
-        const seriesKey = (curAnime.title || curAnime.id).trim().toLowerCase();
-        const isLiked = !!readJSON('m99_liked_series', {})[seriesKey];
-        document.getElementById('pLikeBtn').textContent = `${isLiked ? '❤️' : '🤍'} ${Number(curAnime.likes || 0)} Likes`;
+        if (curEp) {
+          const updatedEp = (curAnime.episodes || []).find(e => e.id === curEp.id);
+          if (updatedEp) curEp = updatedEp;
+          const epKey = `${curAnime.id}:${curEp.id}`;
+          document.getElementById('pViewBadge').textContent = `👁️ ${Number(curEp.views || 0)} Views`;
+          const isLiked = !!readJSON('m99_liked_episodes', {})[epKey];
+          document.getElementById('pLikeBtn').textContent = `${isLiked ? '❤️' : '🤍'} ${Number(curEp.likes || 0)} Likes`;
+        }
         renderPlayerComments();
       }
     }
@@ -1974,7 +2002,10 @@
 
   window.loadCloudData = async () => {
     try {
+      const revisionAtStart = cloudListenerRevision;
       const snap = await get(fbRootRef);
+      // Do not let a slower one-off read overwrite a newer live listener update.
+      if (revisionAtStart !== cloudListenerRevision) return true;
       normalizeFirebaseData(snap.val());
       writeJSON('m99_fb_cache', cloudState);
       renderEverything();
@@ -2072,41 +2103,51 @@
     renderAdminLists();
     toast(ok ? '✅ एडमिन ऑटो-बैकअप से एनिमे सूची वापस आ गई!' : '⚠️ लोकल बैकअप लोड हुआ, Firebase जांचें।');
   };
+  let cloudSaveQueue = Promise.resolve();
   async function saveCloudData() {
-    lastCloudError = '';
-    if (isCurrentAdminSession() && Array.isArray(cloudState.animeList) && cloudState.animeList.length) {
-      saveAdminOnlyAutoBackup();
-    }
-    try {
-      const updates = {
-        subAdmins: cloudState.subAdmins || [],
-        pendingTrash: cloudState.pendingTrash || [],
-        requests: cloudState.requests || [],
-        comments: cloudState.comments || {},
-        users: cloudState.users || {},
-        userStats: cloudState.userStats || { total: 0, active: 0, deleted: 0, log: [] },
-        adConfig: cloudState.adConfig || {}
-      };
-      if (Array.isArray(cloudState.animeList) && cloudState.animeList.length > 0) {
+    // Serialize writes so rapid admin actions do not race one another.
+    const saveTask = async () => {
+      lastCloudError = '';
+      try {
         const animeMap = {};
-        cloudState.animeList.forEach((item, idx) => {
-          if (item && item.id) {
-            animeMap[item.id] = { ...item, _order: idx };
-          }
+        (Array.isArray(cloudState.animeList) ? cloudState.animeList : []).forEach((item, idx) => {
+          if (item && item.id) animeMap[item.id] = { ...item, _order: idx };
         });
-        updates.animeList = animeMap;
+        const safeGmailVault = {};
+        Object.entries(cloudState.gmailVault || {}).forEach(([key, entry]) => {
+          if (!entry || typeof entry !== 'object') return;
+          const { password, pass, ...safeEntry } = entry;
+          safeGmailVault[key] = safeEntry;
+        });
+        const updates = {
+          animeList: animeMap,
+          subAdmins: cloudState.subAdmins || [],
+          pendingTrash: cloudState.pendingTrash || [],
+          requests: cloudState.requests || [],
+          comments: cloudState.comments || {},
+          users: cloudState.users || {},
+          userStats: cloudState.userStats || { total: 0, active: 0, deleted: 0, log: [] },
+          gmailVault: safeGmailVault,
+          adConfig: cloudState.adConfig || {}
+        };
+        await update(fbRootRef, updates);
+        lastCloudHash = '';
+        const badge = document.getElementById('liveBadge');
+        if (badge) badge.textContent = 'Live Online ✓';
+        if (isCurrentAdminSession() && Array.isArray(cloudState.animeList) && cloudState.animeList.length) {
+          saveAdminOnlyAutoBackup();
+        }
+        return true;
+      } catch (e) {
+        lastCloudError = (e && (e.code || e.message)) ? String(e.code || e.message) : 'PERMISSION_DENIED';
+        const badge = document.getElementById('liveBadge');
+        if (badge) badge.textContent = 'Save Error ✗';
+        return false;
       }
-      await update(fbRootRef, updates);
-      lastCloudHash = '';
-      const badge = document.getElementById('liveBadge');
-      if (badge) badge.textContent = 'Live Online ✓';
-      return true;
-    } catch (e) {
-      lastCloudError = (e && (e.code || e.message)) ? String(e.code || e.message) : 'PERMISSION_DENIED';
-      const badge = document.getElementById('liveBadge');
-      if (badge) badge.textContent = 'Save Error ✗';
-      return false;
-    }
+    };
+    const current = cloudSaveQueue.then(saveTask, saveTask);
+    cloudSaveQueue = current.then(() => undefined, () => undefined);
+    return current;
   }
 
   let pausedVideoOnTabSwitch = false;
@@ -2760,7 +2801,7 @@
     const topBadge = document.getElementById('topQualityBadge');
     if (topBadge) {
       if (isLockedNow) {
-        topBadge.innerHTML = `Quality: <span>${lockedQualityMode}p 🔒</span>`;
+        topBadge.innerHTML = `Quality: <span>${lockedQualityMode}p</span>`;
       } else {
         topBadge.innerHTML = `Quality: Auto <span>${activeAutoQuality}p</span>`;
       }
@@ -2774,9 +2815,9 @@
     const lCol = document.getElementById('gearLangCol');
     if (qCol) {
       let qHtml = `<button class="sg-opt ${!isLockedNow ? 'active' : ''}" onclick="setVideoQuality('auto')"><span>Auto</span>${!isLockedNow ? '<span>✓</span>' : ''}</button>`;
-      if (avail['1080']) qHtml += `<button class="sg-opt ${lockedQualityMode === '1080' ? 'active' : ''}" onclick="setVideoQuality('1080')"><span>1080p 🔒</span>${lockedQualityMode === '1080' ? '<span>✓</span>' : ''}</button>`;
-      if (avail['720']) qHtml += `<button class="sg-opt ${lockedQualityMode === '720' ? 'active' : ''}" onclick="setVideoQuality('720')"><span>720p 🔒</span>${lockedQualityMode === '720' ? '<span>✓</span>' : ''}</button>`;
-      if (avail['480']) qHtml += `<button class="sg-opt ${lockedQualityMode === '480' ? 'active' : ''}" onclick="setVideoQuality('480')"><span>480p 🔒</span>${lockedQualityMode === '480' ? '<span>✓</span>' : ''}</button>`;
+      if (avail['1080']) qHtml += `<button class="sg-opt ${lockedQualityMode === '1080' ? 'active' : ''}" onclick="setVideoQuality('1080')"><span>1080p</span>${lockedQualityMode === '1080' ? '<span>✓</span>' : ''}</button>`;
+      if (avail['720']) qHtml += `<button class="sg-opt ${lockedQualityMode === '720' ? 'active' : ''}" onclick="setVideoQuality('720')"><span>720p</span>${lockedQualityMode === '720' ? '<span>✓</span>' : ''}</button>`;
+      if (avail['480']) qHtml += `<button class="sg-opt ${lockedQualityMode === '480' ? 'active' : ''}" onclick="setVideoQuality('480')"><span>480p</span>${lockedQualityMode === '480' ? '<span>✓</span>' : ''}</button>`;
       qCol.innerHTML = qHtml;
     }
     if (lCol) {
@@ -2787,7 +2828,43 @@
         </button>
       `).join('');
     }
+    const sCol = document.getElementById('gearSpeedCol');
+    if (sCol) {
+      const curRate = Number(document.getElementById('mainVideo')?.playbackRate || spdList[spdIdx] || 1);
+      const speedOpts = [0.75, 1, 1.25, 1.5, 2];
+      sCol.innerHTML = speedOpts.map(sp => `
+        <button type="button" class="sg-opt ${Math.abs(curRate - sp) < 0.01 ? 'active' : ''}" onclick="setVideoSpeedFromGear(${sp})">
+          <span>${sp}x</span>
+          ${Math.abs(curRate - sp) < 0.01 ? '<span>✓</span>' : ''}
+        </button>
+      `).join('');
+    }
   }
+
+  window.switchGearTab = (tabKey, e) => {
+    if (e) e.stopPropagation();
+    playUiSound('nav');
+    ['quality', 'lang', 'speed'].forEach(k => {
+      const b = document.getElementById('sgTabBtn_' + k);
+      const p = document.getElementById('sgPanel_' + k);
+      if (b) b.classList.toggle('active', k === tabKey);
+      if (p) p.classList.toggle('active', k === tabKey);
+    });
+    clearTimeout(ytControlsTimer);
+  };
+
+  window.setVideoSpeedFromGear = (rate) => {
+    playUiSound('nav');
+    const v = document.getElementById('mainVideo');
+    if (v) v.playbackRate = Number(rate);
+    const foundIdx = spdList.indexOf(Number(rate));
+    if (foundIdx >= 0) spdIdx = foundIdx;
+    const spBtn = document.getElementById('speedBtn');
+    if (spBtn) spBtn.textContent = `${rate}x`;
+    updateQualityUI();
+    document.getElementById('qualityMenu').classList.remove('open');
+    showYtControlsTemporarily();
+  };
 
   window.toggleQualityMenu = (e) => {
     e.stopPropagation();
@@ -3035,10 +3112,11 @@
       else {
         hideFastLoader();
         vid.src = targetSrc;
+        userDidManualSeek = false;
         const resumeProgress = () => {
-          if (curAnime && curAnime.id !== 'offline' && curAnime.id !== 'trailer') {
+          if (!userDidManualSeek && curAnime && curAnime.id !== 'offline' && curAnime.id !== 'trailer') {
             const p = readJSON('m99_progress', {})[`${curAnime.id}:${curEp.id}`];
-            if (p && Number(p.time) > 15 && Number(p.time) < (vid.duration || 0) - 15) { try { vid.currentTime = Number(p.time); } catch(e) {} }
+            if (p && Number(p.time) > 5 && Number(p.time) < (vid.duration || 0) - 5) { try { vid.currentTime = Number(p.time); } catch(e) {} }
           }
         };
         vid.addEventListener('loadedmetadata', resumeProgress, { once: true });
@@ -3078,26 +3156,38 @@
       return `<div class="poster-card h-item" onclick="launchPlayer(${jsArg(item.id)})"><div class="poster-img-wrap">${renderPosterImgTag(item.poster, item.title)}</div><div class="poster-title">${escapeHtml(item.title)}</div></div>`;
     }).join('') : `<div style="font-size:12px; color:var(--muted); padding:6px 0;">${curIsMovieSim ? 'इस जॉनर में अन्य मूवी उपलब्ध नहीं हैं।' : 'इस जॉनर में अन्य एनिमे उपलब्ध नहीं हैं।'}</div>`;
 
+    // डाउनलोड बटन को वर्तमान चल रहे एपिसोड के हिसाब से रीसेट/अपडेट करें
+    const dlBtnEl = document.getElementById('pOfflineBtn');
+    if (dlBtnEl) {
+      dlBtnEl.disabled = false;
+      dlBtnEl.textContent = '⬇️ डाउनलोड';
+      if (curAnime.id !== 'trailer' && curAnime.id !== 'offline' && curEp) {
+        checkIfCurrentEpDownloaded(curAnime.id, curEp.id, dlBtnEl);
+      }
+    }
+
+    // नए एपिसोड पर कमेंट ड्रॉअर बंद रखकर केवल बटन गिनती दिखाएं (YouTube स्टाइल)
+    const cDrawer = document.getElementById('commentsDrawerBox');
+    if (cDrawer) cDrawer.classList.remove('open');
+
     if (curAnime.id !== 'trailer' && curAnime.id !== 'offline') {
-      const seriesKey = (curAnime.title || curAnime.id).trim().toLowerCase();
-      const viewedMap = readJSON('m99_viewed_series', {});
-      const likedMap = readJSON('m99_liked_series', {});
-      const isLiked = !!likedMap[seriesKey];
-      if (!viewedMap[seriesKey]) {
-        viewedMap[seriesKey] = true; writeJSON('m99_viewed_series', viewedMap);
+      const episodeKey = `${curAnime.id}:${curEp.id}`;
+      const viewedEpisodes = readJSON('m99_viewed_episodes', {});
+      const likedEpMap = readJSON('m99_liked_episodes', {});
+      const isLiked = !!likedEpMap[episodeKey];
+      if (!viewedEpisodes[episodeKey]) {
+        viewedEpisodes[episodeKey] = true;
+        writeJSON('m99_viewed_episodes', viewedEpisodes);
+        curEp.views = Math.max(0, Number(curEp.views || 0)) + 1;
         curAnime.views = Math.max(0, Number(curAnime.views || 0)) + 1;
+        localStorage.setItem('m99_watched_count', String(Object.keys(viewedEpisodes).length));
+        refreshProfile();
         setTimeout(() => { saveCloudData(); }, 4000);
       }
       setTimeout(() => { preconnectNextEpisode(); }, 2500);
-      const viewedEpisodes = readJSON('m99_viewed_episodes', {});
-      const episodeKey = `${curAnime.id}:${curEp.id}`;
-      if (!viewedEpisodes[episodeKey]) {
-        viewedEpisodes[episodeKey] = true; writeJSON('m99_viewed_episodes', viewedEpisodes);
-        localStorage.setItem('m99_watched_count', String(Object.keys(viewedEpisodes).length)); refreshProfile();
-      }
-      document.getElementById('pViewBadge').textContent = `👁️ ${Math.max(0, Number(curAnime.views || 0))} Views`;
+      document.getElementById('pViewBadge').textContent = `👁️ ${Math.max(0, Number(curEp.views || 0))} Views`;
       const lBtn = document.getElementById('pLikeBtn');
-      lBtn.textContent = `${isLiked ? '❤️' : '🤍'} ${Math.max(0, Number(curAnime.likes || 0))} Likes`;
+      lBtn.textContent = `${isLiked ? '❤️' : '🤍'} ${Math.max(0, Number(curEp.likes || 0))} Likes`;
       lBtn.style.borderColor = isLiked ? 'var(--primary)' : '';
       lBtn.style.background = isLiked ? 'rgba(255,94,0,0.18)' : '';
     }
@@ -3122,23 +3212,23 @@
 
   window.togglePlayerWatchlist = () => { if (curAnime && curAnime.id !== 'trailer') toggleWatchlistId(curAnime.id); };
   window.likeCurrentSeries = () => {
-    if (!curAnime || curAnime.id === 'trailer' || curAnime.id === 'offline') return;
+    if (!curAnime || !curEp || curAnime.id === 'trailer' || curAnime.id === 'offline') return;
     playUiSound('like');
-    const seriesKey = (curAnime.title || curAnime.id).trim().toLowerCase();
-    const likedMap = readJSON('m99_liked_series', {});
+    const epKey = `${curAnime.id}:${curEp.id}`;
+    const likedEpMap = readJSON('m99_liked_episodes', {});
     const lBtn = document.getElementById('pLikeBtn');
-    if (likedMap[seriesKey]) {
-      delete likedMap[seriesKey];
-      curAnime.likes = Math.max(0, Number(curAnime.likes || 1) - 1);
-      lBtn.textContent = `🤍 ${curAnime.likes} Likes`;
+    if (likedEpMap[epKey]) {
+      delete likedEpMap[epKey];
+      curEp.likes = Math.max(0, Number(curEp.likes || 1) - 1);
+      lBtn.textContent = `🤍 ${curEp.likes} Likes`;
       lBtn.style.borderColor = ''; lBtn.style.background = '';
     } else {
-      likedMap[seriesKey] = true;
-      curAnime.likes = Math.max(0, Number(curAnime.likes || 0)) + 1;
-      lBtn.textContent = `❤️ ${curAnime.likes} Likes`;
+      likedEpMap[epKey] = true;
+      curEp.likes = Math.max(0, Number(curEp.likes || 0)) + 1;
+      lBtn.textContent = `❤️ ${curEp.likes} Likes`;
       lBtn.style.borderColor = 'var(--primary)'; lBtn.style.background = 'rgba(255,94,0,0.18)';
     }
-    localStorage.setItem('m99_liked_series', JSON.stringify(likedMap));
+    localStorage.setItem('m99_liked_episodes', JSON.stringify(likedEpMap));
     saveCloudData();
   };
 
@@ -3262,10 +3352,19 @@
     showYtControlsTemporarily();
   };
 
+  let userDidManualSeek = false;
   window.onYtSeek = (e) => {
     const v = document.getElementById('mainVideo');
     if (v && Number.isFinite(v.duration) && v.duration > 0) {
-      v.currentTime = (Number(e.target.value) / 100) * v.duration;
+      userDidManualSeek = true;
+      const targetTime = Math.min(Math.max(0, (Number(e.target.value) / 100) * v.duration), Math.max(0, v.duration - 0.5));
+      try { v.currentTime = targetTime; } catch (err) {}
+      if (curAnime && curEp && curAnime.id !== 'trailer' && curAnime.id !== 'offline') {
+        const progress = readJSON('m99_progress', {});
+        progress[`${curAnime.id}:${curEp.id}`] = { time: Math.floor(targetTime), duration: Math.floor(v.duration), updatedAt: Date.now() };
+        writeJSON('m99_progress', progress);
+      }
+      if (v.paused && v.src) safePlayVideo(v);
     }
     showYtControlsTemporarily();
   };
@@ -3281,13 +3380,6 @@
   };
 
   const spdList = [1, 1.25, 1.5, 2, 0.75]; let spdIdx = 0;
-  window.cycleSpeed = () => {
-    playUiSound('nav');
-    spdIdx = (spdIdx + 1) % spdList.length;
-    document.getElementById('mainVideo').playbackRate = spdList[spdIdx];
-    document.getElementById('speedBtn').textContent = `${spdList[spdIdx]}x`;
-    showYtControlsTemporarily();
-  };
 
   window.toggleLandscapeFull = () => {
     playUiSound('nav');
@@ -3538,6 +3630,37 @@
       r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
     });
   }
+
+  let activeHistSubTab = 'hist';
+  const HIST_SUB_ORDER = ['hist', 'dl', 'genre'];
+  window.switchHistorySubTab = (key) => {
+    if (!HIST_SUB_ORDER.includes(key)) key = 'hist';
+    playUiSound('nav');
+    activeHistSubTab = key;
+    HIST_SUB_ORDER.forEach(k => {
+      const btn = document.getElementById('hSubBtn_' + k);
+      const panel = document.getElementById('hPanel_' + k);
+      if (btn) btn.classList.toggle('active', k === key);
+      if (panel) panel.classList.toggle('active', k === key);
+    });
+  };
+  // हिस्ट्री टैब में स्वाइप से टैब बदलना बंद किया गया है — केवल बटन दबाने पर ही टैब बदलेगा
+
+  async function checkIfCurrentEpDownloaded(animeId, epId, btnEl) {
+    try {
+      const db = await openVaultDB();
+      const all = await new Promise((res, rej) => {
+        const req = db.transaction('episodes', 'readonly').objectStore('episodes').getAll();
+        req.onsuccess = () => res(req.result || []);
+        req.onerror = () => rej(req.error);
+      });
+      db.close();
+      if (!curAnime || !curEp || curAnime.id !== animeId || curEp.id !== epId) return;
+      const found = all.some(it => it && it.animeId === animeId && it.epId === epId);
+      if (found && btnEl) btnEl.textContent = '✅ डाउनलोड है';
+    } catch (e) {}
+  }
+
   window.openDownloadQualityModal = () => {
     if (!curEp || !curAnime || curAnime.id === 'trailer' || curAnime.id === 'offline') return;
     playUiSound('nav');
@@ -3634,14 +3757,30 @@
     } catch (e) {}
   };
 
+  window.toggleCommentsDrawer = () => {
+    playUiSound('nav');
+    const drawer = document.getElementById('commentsDrawerBox');
+    if (!drawer) return;
+    drawer.classList.toggle('open');
+    if (drawer.classList.contains('open')) {
+      renderPlayerComments();
+      drawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  };
+
   function renderPlayerComments() {
     const box = document.getElementById('commentsContainer');
     const hdr = document.getElementById('commentsHeaderTitle');
+    const toggleBtn = document.getElementById('pCommentToggleBtn');
     if (!curAnime || curAnime.id === 'trailer' || curAnime.id === 'offline') {
-      box.innerHTML = ''; if (hdr) hdr.textContent = 'कमेंट्स (0)'; return;
+      box.innerHTML = '';
+      if (hdr) hdr.textContent = 'कमेंट्स (0)';
+      if (toggleBtn) toggleBtn.textContent = '💬 कमेंट (0)';
+      return;
     }
     const rawList = cloudState.comments[curAnime.id] || [];
     if (hdr) hdr.textContent = `कमेंट्स (${rawList.length})`;
+    if (toggleBtn) toggleBtn.textContent = `💬 कमेंट (${rawList.length})`;
     const list = [...rawList].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
     box.innerHTML = list.length ? list.map(c => `<div class="c-item ${c.pinned ? 'pinned' : ''}"><div style="display:flex; justify-content:space-between; font-size:12px; font-weight:800;"><span>${escapeHtml(c.user)}${c.isAdmin ? '<span class="admin-badge">👑 एडमिन</span>' : ''} ${c.pinned ? '📌' : ''}</span>${adminOpen ? `<button class="p-pill" style="padding:2px 6px; font-size:10px;" onclick="pinComment(${jsArg(c.id)})">${c.pinned ? 'अनपिन' : 'पिन'}</button>` : ''}</div><div style="font-size:13px; margin-top:4px; white-space:pre-wrap; overflow-wrap:anywhere;">${escapeHtml(c.text)}</div></div>`).join('') : `<div style="font-size:12px; color:var(--muted);">No comments yet...</div>`;
   }
@@ -3795,8 +3934,35 @@
       setVideoQuality('auto');
     }
   };
-  window.openAuthModal = () => { playUiSound('nav'); history.pushState({ m99Page: 'auth' }, ''); document.getElementById('authModal').style.display = 'flex'; };
-  window.continueAsGuest = () => { playUiSound('nav'); document.getElementById('authModal').style.display = 'none'; };
+  window.openAuthModal = () => { openGmailOnboardingModal('login'); };
+  window.continueAsGuest = () => {
+    playUiSound('nav');
+    forceStopAllPlayerAudio();
+    adminOpen = false;
+    const admBox = document.getElementById('adminArea');
+    if (admBox) admBox.style.display = 'none';
+    const superBox = document.getElementById('superAdminTierBox');
+    if (superBox) superBox.style.display = 'none';
+    const adBox = document.getElementById('superAdminAdBox');
+    if (adBox) adBox.style.display = 'none';
+    localStorage.removeItem('m99_user_gmail');
+    localStorage.removeItem('m99_logged_user_key');
+    localStorage.removeItem('m99_user_avatar');
+    localStorage.setItem('m99_onboarding_done', 'true');
+    localStorage.setItem('m99_guest_chosen', 'true');
+    userName = 'Guest';
+    localStorage.setItem('m99_username', userName);
+    userAvatarDataUrl = '';
+    const guestId = 'guest_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+    localStorage.setItem('m99_visitor_id', guestId);
+    const aM = document.getElementById('authModal'); if (aM) aM.style.display = 'none';
+    const gModal = document.getElementById('gmailOnboardingModal');
+    if (gModal) gModal.style.display = 'none';
+    refreshProfile();
+    refreshGmailProfileUI();
+    evaluate24hAdPass();
+    toast('👤 नया Guest सत्र शुरू हो गया!');
+  };
   window.handleAuth = async (mode) => {
     const u = (document.getElementById('authUser').value || '').trim(), p = (document.getElementById('authPass').value || '');
     if (!u || !p) return;
@@ -3826,7 +3992,7 @@
     userName = vault[k].name;
     localStorage.setItem('m99_username', userName);
     localStorage.setItem('m99_logged_user_key', k);
-    document.getElementById('authModal').style.display = 'none';
+    const aM = document.getElementById('authModal'); if (aM) aM.style.display = 'none';
     refreshProfile();
   };
   window.sendAnimeRequest = async () => { const inp = document.getElementById('reqAnimeInp'), t = (inp.value || '').trim(); if (!t) return; playUiSound('like'); cloudState.requests.unshift({ user: userName, title: t }); inp.value = ''; await saveCloudData(); };
@@ -4476,7 +4642,7 @@
 
     const prevEp = existingEpIdx >= 0 ? series.episodes[existingEpIdx] : null;
     const mergedTracks = prevEp ? buildTracksForEpisode(prevEp, series.lang) : {};
-    mergedTracks[chosenLang] = newTrackQualities;
+    mergedTracks[chosenLang] = { ...(mergedTracks[chosenLang] || {}), ...newTrackQualities };
 
     const epCreatedTs = prevEp ? Number(prevEp.createdAt || prevEp.addedAt || 0) : Date.now();
     const epAddedTs = prevEp ? Number(prevEp.addedAt || prevEp.createdAt || 0) : Date.now();
@@ -4780,30 +4946,19 @@
     return Boolean(adminOpen || savedGmail === ADMIN_GMAIL_ID || isSubAdminGmail(savedGmail));
   }
 
-  // मास्टर ऑडियो लॉक: बैकग्राउंड या हिडन/अवांछित आवाज़ को तुरंत रोकता है
+  // Keep the main video from playing in the background without interrupting
+  // other app audio elements or embedded media with a high-frequency polling loop.
   function enforceMasterAudioClean() {
     const pScreen = document.getElementById('playerScreen');
+    const v = document.getElementById('mainVideo');
     const isPlayerVisible = pScreen && pScreen.style.display === 'flex' && !document.hidden;
-    document.querySelectorAll('video, audio').forEach(el => {
-      if (el.id === 'mainVideo') {
-        if (!isPlayerVisible) {
-          try {
-            el.muted = true;
-            el.volume = 0;
-            el.pause();
-          } catch (e) {}
-        }
-      } else {
-        try {
-          el.muted = true;
-          el.volume = 0;
-          el.pause();
-        } catch (e) {}
-      }
-    });
+    if (v && !isPlayerVisible) {
+      try { v.muted = true; v.volume = 0; v.pause(); } catch (e) {}
+    }
   }
+  document.addEventListener('visibilitychange', enforceMasterAudioClean);
+  window.addEventListener('pagehide', enforceMasterAudioClean);
 
-  setInterval(enforceMasterAudioClean, 700);
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('button, .nav-btn, .poster-card, .ep-pill-btn');
     if (btn) {
@@ -4844,7 +4999,6 @@
     const prev = cloudState.gmailVault[key] || {};
     cloudState.gmailVault[key] = {
       email: cleanEmail,
-      password: password || prev.password || '',
       role: cleanEmail === ADMIN_GMAIL_ID ? 'ADMIN' : (prev.role || 'USER'),
       createdAt: prev.createdAt || Date.now(),
       lastLoginAt: Date.now()
@@ -4957,12 +5111,7 @@
   };
 
   window.chooseGuestModeOnce = () => {
-    playUiSound('nav');
-    localStorage.setItem('m99_onboarding_done', 'true');
-    localStorage.setItem('m99_guest_chosen', 'true');
-    const modal = document.getElementById('gmailOnboardingModal');
-    if (modal) modal.style.display = 'none';
-    refreshGmailProfileUI();
+    continueAsGuest();
   };
 
   async function finalizeGoogleSignIn(email, displayName, photoUrl) {

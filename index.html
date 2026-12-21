@@ -67,6 +67,7 @@
     body.in-landscape-full .p-topbar {
       display: none !important;
     }
+    body.in-landscape-full { overflow: hidden !important; }
 
     /* मुख्य हेडर */
     header {
@@ -1736,21 +1737,53 @@
     }
   });
 
-  // --- Reliable landscape: rotate by CSS if the device will not rotate ---
-  // Native fullscreen + screen.orientation.lock('landscape') is not enough on
-  // many Android phones/WebViews: the lock can reject, be unavailable, or
-  // silently do nothing (auto-rotate off), leaving a straight portrait
-  // fullscreen. So while "Full" is active we watch the ACTUAL viewport
-  // aspect: portrait => keep the 90deg rotated stage (works inside native
-  // fullscreen too, see .pseudo-landscape:fullscreen CSS); landscape =>
-  // drop the rotation and fill the screen straight. This only toggles
-  // classes on the stage -- it never touches the video/iframe, so playback
-  // position and embed src are preserved exactly as before.
+  // --- Latched landscape (YouTube-style), WebView-proof -------------------
+  // v2 relied on native fullscreen + screen.orientation.lock(). Inside the
+  // user's Android app (WebView wrapper) that native fullscreen engages and
+  // then the wrapper/activity tears it down again in under a second;
+  // fullscreenchange fired and the old code treated it as a user exit,
+  // removing the rotation -- picture flipped landscape then straight back
+  // to portrait. In Chrome the same code worked.
+  //
+  // v3 makes the CSS presentation the latched primary mode: pressing Full
+  // latches landscape until the USER exits (Exit Full / back). The stage is
+  // rotated 90deg by CSS whenever the viewport is portrait, and fills
+  // straight whenever it is genuinely landscape. Native fullscreen and the
+  // orientation lock are only an optional enhancement (real Chrome): they
+  // can never tear the latch down. In a detected WebView they are skipped
+  // entirely; in an undetected wrapper, if native fullscreen exits
+  // spontaneously within 3s of engaging (the reported <1s flip-back), we
+  // keep the rotated overlay, remember native fullscreen is unreliable on
+  // this device, and never retry it -- so there is no flicker loop.
+  // A native-fullscreen exit after it was stable for 3s+ is treated as the
+  // user's system gesture and exits landscape cleanly.
+  // This only toggles classes on the stage -- it never touches the
+  // video/iframe, so playback position and embed src are preserved.
   let fsRotateCheckTimers = [];
+  let fsWatchdogTimer = null;
+  let fsStableTimer = null;
+  let landscapeStableSince = 0;
+  let nativeFsEngagedAt = 0;
+  let nativeFsUnreliable = false;
+  try { nativeFsUnreliable = localStorage.getItem('m99_native_fs_unreliable') === '1'; } catch (e) {}
+  function isLikelyWebView() {
+    const ua = navigator.userAgent || '';
+    return /; wv[;)]/i.test(ua) || /\bwv\b/i.test(ua) || /WebView/i.test(ua) ||
+      !!(window.Android || window.ReactNativeWebView ||
+         (window.webkit && window.webkit.messageHandlers));
+  }
+  function shouldUseNativeFullscreen() {
+    return !nativeFsUnreliable && !isLikelyWebView();
+  }
+  function markNativeFsUnreliable() {
+    nativeFsUnreliable = true;
+    try { localStorage.setItem('m99_native_fs_unreliable', '1'); } catch (e) {}
+  }
   function syncFullscreenRotation() {
     const st = document.getElementById('videoStage');
     if (!st) return;
     if (!isLandscapeLocked) {
+      landscapeStableSince = 0;
       st.classList.remove('pseudo-landscape');
       st.classList.remove('landscape-fill');
       return;
@@ -1758,15 +1791,32 @@
     const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
     const portrait = window.innerHeight > window.innerWidth;
     if (portrait) {
-      // Screen did not rotate: present landscape by rotating the stage.
+      // Screen did not (or will not) rotate: present landscape by rotating
+      // the stage. This is the latched WebView presentation.
+      landscapeStableSince = 0;
       st.classList.add('pseudo-landscape');
       st.classList.remove('landscape-fill');
-    } else {
-      // Real landscape (lock worked, user rotated, or desktop): straight.
-      st.classList.remove('pseudo-landscape');
-      if (fsEl && fsEl === st) st.classList.remove('landscape-fill');
-      else st.classList.add('landscape-fill'); // pseudo-fullscreen fill
+      return;
     }
+    // Viewport is landscape. With native fullscreen active (real Chrome)
+    // fill straight at once. In pseudo-only mode require the landscape
+    // reading to be stable for 300ms first, so a transient flip during a
+    // WebView transition cannot drop the rotation.
+    const nativeFs = !!(fsEl && fsEl === st);
+    if (!nativeFs) {
+      const now = Date.now();
+      if (!landscapeStableSince) landscapeStableSince = now;
+      if (now - landscapeStableSince < 300) {
+        if (!fsStableTimer) {
+          fsStableTimer = setTimeout(() => { fsStableTimer = null; syncFullscreenRotation(); }, 320);
+        }
+        return; // keep current (rotated) presentation until stable
+      }
+    }
+    landscapeStableSince = 0;
+    st.classList.remove('pseudo-landscape');
+    if (nativeFs) st.classList.remove('landscape-fill');
+    else st.classList.add('landscape-fill'); // pseudo-fullscreen fill
   }
   function scheduleFullscreenRotationChecks() {
     fsRotateCheckTimers.forEach(t => clearTimeout(t));
@@ -1776,14 +1826,31 @@
   function clearFullscreenRotationChecks() {
     fsRotateCheckTimers.forEach(t => clearTimeout(t));
     fsRotateCheckTimers = [];
+    if (fsStableTimer) { clearTimeout(fsStableTimer); fsStableTimer = null; }
+  }
+  function startFsWatchdog() {
+    stopFsWatchdog();
+    // Cheap safety net while latched: if a wrapper changes the viewport
+    // without firing resize/orientation events, re-apply the correct
+    // presentation within half a second. Class toggles only.
+    fsWatchdogTimer = setInterval(() => {
+      if (isLandscapeLocked) syncFullscreenRotation();
+      else stopFsWatchdog();
+    }, 500);
+  }
+  function stopFsWatchdog() {
+    if (fsWatchdogTimer) { clearInterval(fsWatchdogTimer); fsWatchdogTimer = null; }
   }
   function tryLockLandscape() {
+    // Only inside real native fullscreen, and never in a WebView / on a
+    // device where native fullscreen already proved unreliable: there the
+    // lock is what makes the wrapper flip the activity and tear down.
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (!fsEl || !shouldUseNativeFullscreen()) { scheduleFullscreenRotationChecks(); return; }
     try {
       if (screen.orientation && screen.orientation.lock) {
         const lp = screen.orientation.lock('landscape');
         if (lp && typeof lp.then === 'function') {
-          // Whether the lock works or rejects, re-check the real aspect:
-          // success => rotation fallback removed; failure => it stays.
           lp.then(scheduleFullscreenRotationChecks, scheduleFullscreenRotationChecks);
         }
       }
@@ -1795,16 +1862,28 @@
     const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
     fsTransitionUntil = Date.now() + 1500;
     if (fsEl) {
-      // Native fullscreen is active. Do NOT blindly drop the rotation
-      // fallback: first try the orientation lock, then let the aspect
-      // checks decide. If the viewport stays portrait, the rotated stage
-      // remains, so the picture is landscape either way.
+      nativeFsEngagedAt = Date.now();
       syncFullscreenRotation();
       tryLockLandscape();
       setTimeout(restorePlaybackAfterFullscreen, 300);
     } else if (isLandscapeLocked) {
-      // User exited via system gesture/button: sync UI, keep playing.
-      exitLandscapeFull();
+      const sinceEngage = nativeFsEngagedAt ? (Date.now() - nativeFsEngagedAt) : Infinity;
+      nativeFsEngagedAt = 0;
+      if (sinceEngage < 3000) {
+        // Spontaneous teardown (WebView wrapper): NOT a user exit. Keep the
+        // latch and the rotated overlay, stop trusting native fullscreen
+        // on this device, and keep playing. Exit Full stays visible.
+        markNativeFsUnreliable();
+        syncFullscreenRotation();
+        scheduleFullscreenRotationChecks();
+        startFsWatchdog();
+        try { showYtControlsTemporarily(); } catch (e) {}
+        setTimeout(restorePlaybackAfterFullscreen, 300);
+      } else {
+        // Native fullscreen was stable, then the user left it with a system
+        // gesture/button: exit landscape cleanly, keep playing.
+        exitLandscapeFull();
+      }
     } else {
       syncFullscreenRotation();
       setTimeout(restorePlaybackAfterFullscreen, 300);
@@ -3690,28 +3769,37 @@
     const st = document.getElementById('videoStage');
     const btn = document.getElementById('fullToggleBtn');
     markFullscreenTransition();
+    // Latch landscape FIRST with the CSS presentation. From here only the
+    // user (Exit Full / back) ends it; native fullscreen, orientation lock
+    // and viewport flips can only change HOW it is presented.
     isLandscapeLocked = true;
-    // Rotate immediately if the viewport is portrait, so the picture is
-    // landscape from the first moment. If native fullscreen + orientation
-    // lock then rotate the real screen, the aspect checks remove the CSS
-    // rotation; if the lock fails or does nothing, the rotation stays --
-    // including inside native fullscreen.
+    nativeFsEngagedAt = 0;
     syncFullscreenRotation();
     document.body.classList.add('in-landscape-full');
     if (btn) btn.textContent = '✕ Exit Full';
     document.body.style.overflow = 'hidden';
-    try {
-      const req = st && (st.requestFullscreen || st.webkitRequestFullscreen);
-      if (req) {
-        const p = req.call(st);
-        if (p && typeof p.then === 'function') {
-          p.then(scheduleFullscreenRotationChecks, scheduleFullscreenRotationChecks);
+    startFsWatchdog();
+    scheduleFullscreenRotationChecks();
+    if (shouldUseNativeFullscreen()) {
+      // Real browser: native fullscreen + orientation lock give the true
+      // YouTube behaviour. If a wrapper tears it down spontaneously,
+      // onFullscreenChanged keeps the latch (see above) and this device
+      // stops using native fullscreen from then on.
+      try {
+        const req = st && (st.requestFullscreen || st.webkitRequestFullscreen);
+        if (req) {
+          const p = req.call(st);
+          if (p && typeof p.then === 'function') {
+            p.then(scheduleFullscreenRotationChecks, scheduleFullscreenRotationChecks);
+          }
         }
+      } catch (e) {
+        try { st && st.webkitRequestFullscreen && st.webkitRequestFullscreen(); } catch (e2) {}
       }
-    } catch (e) {
-      try { st && st.webkitRequestFullscreen && st.webkitRequestFullscreen(); } catch (e2) {}
     }
-    tryLockLandscape();
+    // In a WebView / unreliable device: no requestFullscreen, no
+    // orientation.lock at all -- the rotated overlay IS the fullscreen,
+    // so nothing can flip it back after a second.
     showYtControlsTemporarily();
     setTimeout(restorePlaybackAfterFullscreen, 350);
   };
@@ -3723,6 +3811,9 @@
     if (wasLocked) markFullscreenTransition();
     isLandscapeLocked = false;
     clearFullscreenRotationChecks();
+    stopFsWatchdog();
+    nativeFsEngagedAt = 0;
+    landscapeStableSince = 0;
     if (st) {
       st.classList.remove('pseudo-landscape');
       st.classList.remove('landscape-fill');

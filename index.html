@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#07080c" />
   <meta name="referrer" content="no-referrer-when-downgrade" />
   <title>MANGA 99 • ONLY ANIME STREAMING</title>
+  <!-- Manga 99 app version: v4 (fullscreen rotation fix) -->
+  <meta name="manga99-version" content="v4" />
   <link rel="preconnect" href="https://manga-99-default-rtdb.asia-southeast1.firebasedatabase.app" crossorigin />
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
   <style>
@@ -251,8 +253,18 @@
       max-width: none !important;
       max-height: none !important;
       transform: translate(-50%, -50%) rotate(90deg) !important;
+      -webkit-transform: translate(-50%, -50%) rotate(90deg) !important;
       transform-origin: center center !important;
+      -webkit-transform-origin: center center !important;
       z-index: 99999 !important;
+      background: #000 !important;
+    }
+    /* v4: while latched landscape, the player page itself must not scroll
+       behind the rotated stage (Android WebView). Inline pixel geometry set
+       from JS is the primary sizing; the classes above are only a fallback. */
+    body.in-landscape-full #playerScreen {
+      overflow: hidden !important;
+      padding-bottom: 0 !important;
       background: #000 !important;
     }
     /* YouTube-स्टाइल कस्टम प्लेयर ओवरले */
@@ -837,6 +849,10 @@
       <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
         <span style="font-size:13px; font-weight:800;">📶 कम डेटा मोड (Data Saver)</span>
         <button class="btn-dark" id="dataSaverBtn" onclick="toggleDataSaver()">OFF</button>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+        <span style="font-size:13px; font-weight:800;">ℹ️ ऐप वर्शन (App Version)</span>
+        <span id="appVersionLabel" style="font-size:13px; font-weight:900; color:var(--primary);">v4</span>
       </div>
       <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
         <button class="btn-dark" style="width:100%; border-color:rgba(239,68,68,0.5); color:#fca5a5;" onclick="deleteCurrentUserAccount()">🗑️ अपना यूज़र डेटा डिलीट करें</button>
@@ -1737,35 +1753,51 @@
     }
   });
 
-  // --- Latched landscape (YouTube-style), WebView-proof -------------------
-  // v2 relied on native fullscreen + screen.orientation.lock(). Inside the
-  // user's Android app (WebView wrapper) that native fullscreen engages and
-  // then the wrapper/activity tears it down again in under a second;
-  // fullscreenchange fired and the old code treated it as a user exit,
-  // removing the rotation -- picture flipped landscape then straight back
-  // to portrait. In Chrome the same code worked.
+  // --- Latched landscape (YouTube-style), WebView-proof, v4 --------------
+  // History: v2 relied on native fullscreen + screen.orientation.lock();
+  // inside the user's Android app that flipped back to portrait in <1s.
+  // v3 latched a CSS-rotated stage, which fixed the flip-back, but the
+  // user's v3 screen recording inside the app shows native fullscreen
+  // engaging and STAYING straight portrait (letterboxed video, straight
+  // controls, status bar hidden): the stage itself was the fullscreen
+  // element, and the Android WebView HTML5-fullscreen custom view ignores
+  // / clips the CSS transform on that root element, so rotation never
+  // visually applied. In the browser the same code rotated correctly.
   //
-  // v3 makes the CSS presentation the latched primary mode: pressing Full
-  // latches landscape until the USER exits (Exit Full / back). The stage is
-  // rotated 90deg by CSS whenever the viewport is portrait, and fills
-  // straight whenever it is genuinely landscape. Native fullscreen and the
-  // orientation lock are only an optional enhancement (real Chrome): they
-  // can never tear the latch down. In a detected WebView they are skipped
-  // entirely; in an undetected wrapper, if native fullscreen exits
-  // spontaneously within 3s of engaging (the reported <1s flip-back), we
-  // keep the rotated overlay, remember native fullscreen is unreliable on
-  // this device, and never retry it -- so there is no flicker loop.
-  // A native-fullscreen exit after it was stable for 3s+ is treated as the
-  // user's system gesture and exits landscape cleanly.
-  // This only toggles classes on the stage -- it never touches the
-  // video/iframe, so playback position and embed src are preserved.
+  // v4 strategy:
+  // * On Android (any UA with Android, WebView or browser) the video stage
+  //   is NEVER the fullscreen element and screen.orientation.lock() is
+  //   NEVER called. The latched, CSS-rotated stage is the presentation.
+  // * To still hide system bars, native fullscreen is requested only on
+  //   document.documentElement as a pure enhancement, so the rotated stage
+  //   is a CHILD inside the fullscreen root, not the custom-view root
+  //   itself. If that request fails or exits spontaneously, the rotated
+  //   overlay stays latched and unchanged; the device is then remembered
+  //   as native-fullscreen-unreliable and root fullscreen is not retried.
+  // * Rotated geometry is applied from JS as inline styles with
+  //   setProperty(..., 'important') and pixel values computed from the
+  //   viewport, so it beats sticky positioning, :fullscreen rules, and
+  //   WebViews without dvh/dvw support. Classes remain as a fallback.
+  // * Portrait/landscape is cross-checked (visualViewport/inner size,
+  //   screen size, matchMedia, screen.orientation.type). On Android, if
+  //   readings disagree while latched, the rotated presentation wins --
+  //   the user pressed Full expecting landscape. Straight fill is used
+  //   only when confidently landscape and stable.
+  // * Desktop / non-Android browsers keep native stage fullscreen.
+  // This only toggles stage classes/inline geometry -- it never touches
+  // the video/iframe, so playback position and embed src are preserved.
+  window.M99_VERSION = 'v4';
   let fsRotateCheckTimers = [];
   let fsWatchdogTimer = null;
   let fsStableTimer = null;
   let landscapeStableSince = 0;
   let nativeFsEngagedAt = 0;
   let nativeFsUnreliable = false;
+  let lastStageGeometryKey = '';
   try { nativeFsUnreliable = localStorage.getItem('m99_native_fs_unreliable') === '1'; } catch (e) {}
+  function isAndroidDevice() {
+    return /Android/i.test(navigator.userAgent || '');
+  }
   function isLikelyWebView() {
     const ua = navigator.userAgent || '';
     return /; wv[;)]/i.test(ua) || /\bwv\b/i.test(ua) || /WebView/i.test(ua) ||
@@ -1773,11 +1805,99 @@
          (window.webkit && window.webkit.messageHandlers));
   }
   function shouldUseNativeFullscreen() {
-    return !nativeFsUnreliable && !isLikelyWebView();
+    // Native STAGE fullscreen: desktop / non-Android browsers only.
+    return !isAndroidDevice() && !nativeFsUnreliable && !isLikelyWebView();
+  }
+  function shouldUseRootFullscreenEnhancement() {
+    // Android only: fullscreen on documentElement (stage stays a child)
+    // purely to hide system bars. Skipped once it proved unreliable.
+    return isAndroidDevice() && !nativeFsUnreliable;
   }
   function markNativeFsUnreliable() {
     nativeFsUnreliable = true;
     try { localStorage.setItem('m99_native_fs_unreliable', '1'); } catch (e) {}
+  }
+  function fsViewportSize() {
+    let w = 0, h = 0;
+    try {
+      if (window.visualViewport && window.visualViewport.width > 0 && window.visualViewport.height > 0) {
+        w = window.visualViewport.width; h = window.visualViewport.height;
+      }
+    } catch (e) {}
+    if (!(w > 0 && h > 0)) { w = window.innerWidth || 0; h = window.innerHeight || 0; }
+    if (!(w > 0 && h > 0)) {
+      try { w = screen.width || 0; h = screen.height || 0; } catch (e) {}
+    }
+    return { w: Math.round(w), h: Math.round(h) };
+  }
+  function isConfidentlyLandscape() {
+    const vp = fsViewportSize();
+    if (!(vp.w > vp.h)) return false;
+    let votes = 1; // viewport itself reads landscape
+    try { if (screen.width > screen.height) votes++; } catch (e) {}
+    try {
+      if (window.matchMedia && window.matchMedia('(orientation: landscape)').matches) votes++;
+    } catch (e) {}
+    try {
+      if (screen.orientation && /^landscape/i.test(screen.orientation.type || '')) votes++;
+    } catch (e) {}
+    // A single disagreeing reading (common in WebView fullscreen, where
+    // innerWidth/innerHeight can report swapped or stale values) must not
+    // cancel the rotation the user asked for.
+    return votes >= 3;
+  }
+  const STAGE_GEOMETRY_PROPS = ['position', 'top', 'left', 'right', 'bottom',
+    'width', 'height', 'min-width', 'min-height', 'max-width', 'max-height',
+    'margin', 'transform', '-webkit-transform', 'transform-origin',
+    '-webkit-transform-origin', 'z-index', 'background'];
+  function clearStageInlineGeometry(st) {
+    lastStageGeometryKey = '';
+    if (!st || !st.style) return;
+    STAGE_GEOMETRY_PROPS.forEach(prop => {
+      try { st.style.removeProperty(prop); } catch (e) {}
+    });
+  }
+  function applyStageInlineGeometry(st, mode) {
+    // mode: 'rotated' (portrait viewport, present landscape) or
+    //       'fill'    (genuinely landscape viewport, fill straight)
+    const vp = fsViewportSize();
+    if (!(vp.w > 0 && vp.h > 0)) return;
+    const longSide = Math.max(vp.w, vp.h);
+    const shortSide = Math.min(vp.w, vp.h);
+    const w = mode === 'rotated' ? longSide : vp.w;
+    const h = mode === 'rotated' ? shortSide : vp.h;
+    const key = mode + ':' + w + 'x' + h;
+    const currentTransform = (st.style && st.style.getPropertyValue)
+      ? (st.style.getPropertyValue('transform') || '') : '';
+    const transformOk = mode === 'rotated'
+      ? /rotate\(90deg\)/.test(currentTransform)
+      : !/rotate\(90deg\)/.test(currentTransform);
+    if (key === lastStageGeometryKey && transformOk) return;
+    lastStageGeometryKey = key;
+    const set = (prop, value) => {
+      try { st.style.setProperty(prop, value, 'important'); } catch (e) {}
+    };
+    set('position', 'fixed');
+    set('top', '50%');
+    set('left', '50%');
+    set('right', 'auto');
+    set('bottom', 'auto');
+    set('width', w + 'px');
+    set('height', h + 'px');
+    set('min-width', '0px');
+    set('min-height', '0px');
+    set('max-width', 'none');
+    set('max-height', 'none');
+    set('margin', '0px');
+    const transform = mode === 'rotated'
+      ? 'translate(-50%, -50%) rotate(90deg)'
+      : 'translate(-50%, -50%)';
+    set('transform', transform);
+    set('-webkit-transform', transform);
+    set('transform-origin', 'center center');
+    set('-webkit-transform-origin', 'center center');
+    set('z-index', '99999');
+    set('background', '#000');
   }
   function syncFullscreenRotation() {
     const st = document.getElementById('videoStage');
@@ -1786,37 +1906,57 @@
       landscapeStableSince = 0;
       st.classList.remove('pseudo-landscape');
       st.classList.remove('landscape-fill');
+      clearStageInlineGeometry(st);
       return;
     }
-    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-    const portrait = window.innerHeight > window.innerWidth;
-    if (portrait) {
-      // Screen did not (or will not) rotate: present landscape by rotating
-      // the stage. This is the latched WebView presentation.
+    if (!isAndroidDevice()) {
+      // Desktop / non-Android: native stage fullscreen fills straight;
+      // class fallback only, no inline geometry.
+      clearStageInlineGeometry(st);
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      const portrait = window.innerHeight > window.innerWidth;
+      if (portrait && !(fsEl && fsEl === st)) {
+        st.classList.add('pseudo-landscape');
+        st.classList.remove('landscape-fill');
+      } else if (portrait) {
+        st.classList.add('pseudo-landscape');
+        st.classList.remove('landscape-fill');
+      } else {
+        landscapeStableSince = 0;
+        st.classList.remove('pseudo-landscape');
+        if (fsEl && fsEl === st) st.classList.remove('landscape-fill');
+        else st.classList.add('landscape-fill');
+      }
+      return;
+    }
+    // Android: latched presentation, inline pixel geometry.
+    if (!isConfidentlyLandscape()) {
       landscapeStableSince = 0;
       st.classList.add('pseudo-landscape');
       st.classList.remove('landscape-fill');
+      applyStageInlineGeometry(st, 'rotated');
       return;
     }
-    // Viewport is landscape. With native fullscreen active (real Chrome)
-    // fill straight at once. In pseudo-only mode require the landscape
-    // reading to be stable for 300ms first, so a transient flip during a
-    // WebView transition cannot drop the rotation.
-    const nativeFs = !!(fsEl && fsEl === st);
-    if (!nativeFs) {
+    // Confidently landscape. If we are currently rotated, require the
+    // landscape reading to be stable for 300ms before dropping rotation,
+    // so a transient flip cannot straighten the picture. If we were never
+    // rotated (phone already landscape when Full was pressed), fill now.
+    const currentlyRotated = st.classList.contains('pseudo-landscape');
+    if (currentlyRotated) {
       const now = Date.now();
       if (!landscapeStableSince) landscapeStableSince = now;
       if (now - landscapeStableSince < 300) {
         if (!fsStableTimer) {
           fsStableTimer = setTimeout(() => { fsStableTimer = null; syncFullscreenRotation(); }, 320);
         }
-        return; // keep current (rotated) presentation until stable
+        applyStageInlineGeometry(st, 'rotated');
+        return;
       }
     }
     landscapeStableSince = 0;
     st.classList.remove('pseudo-landscape');
-    if (nativeFs) st.classList.remove('landscape-fill');
-    else st.classList.add('landscape-fill'); // pseudo-fullscreen fill
+    st.classList.add('landscape-fill');
+    applyStageInlineGeometry(st, 'fill');
   }
   function scheduleFullscreenRotationChecks() {
     fsRotateCheckTimers.forEach(t => clearTimeout(t));
@@ -1832,7 +1972,7 @@
     stopFsWatchdog();
     // Cheap safety net while latched: if a wrapper changes the viewport
     // without firing resize/orientation events, re-apply the correct
-    // presentation within half a second. Class toggles only.
+    // presentation within half a second.
     fsWatchdogTimer = setInterval(() => {
       if (isLandscapeLocked) syncFullscreenRotation();
       else stopFsWatchdog();
@@ -1842,9 +1982,9 @@
     if (fsWatchdogTimer) { clearInterval(fsWatchdogTimer); fsWatchdogTimer = null; }
   }
   function tryLockLandscape() {
-    // Only inside real native fullscreen, and never in a WebView / on a
-    // device where native fullscreen already proved unreliable: there the
-    // lock is what makes the wrapper flip the activity and tear down.
+    // Orientation lock: non-Android native stage fullscreen only. On
+    // Android it is never called (v4): the rotated stage is the landscape.
+    if (isAndroidDevice()) { scheduleFullscreenRotationChecks(); return; }
     const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
     if (!fsEl || !shouldUseNativeFullscreen()) { scheduleFullscreenRotationChecks(); return; }
     try {
@@ -1855,6 +1995,33 @@
         }
       }
     } catch (e) {}
+    scheduleFullscreenRotationChecks();
+  }
+  function requestRootFullscreenEnhancement() {
+    // Android: hide system bars via fullscreen on documentElement. The
+    // rotated stage is a child inside it, never the fullscreen element
+    // itself, so WebView custom-view transform clipping cannot cancel
+    // the rotation. Failure/exit never tears the latch down.
+    if (!shouldUseRootFullscreenEnhancement()) return;
+    const root = document.documentElement;
+    if (!root) return;
+    const req = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (!req) return;
+    try {
+      let p;
+      try { p = req.call(root, { navigationUI: 'hide' }); }
+      catch (e1) { p = req.call(root); }
+      if (p && typeof p.then === 'function') {
+        p.then(scheduleFullscreenRotationChecks, () => {
+          markNativeFsUnreliable();
+          scheduleFullscreenRotationChecks();
+        });
+      }
+    } catch (e) {
+      try {
+        if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
+      } catch (e2) { markNativeFsUnreliable(); }
+    }
     scheduleFullscreenRotationChecks();
   }
 
@@ -1869,19 +2036,22 @@
     } else if (isLandscapeLocked) {
       const sinceEngage = nativeFsEngagedAt ? (Date.now() - nativeFsEngagedAt) : Infinity;
       nativeFsEngagedAt = 0;
-      if (sinceEngage < 3000) {
-        // Spontaneous teardown (WebView wrapper): NOT a user exit. Keep the
-        // latch and the rotated overlay, stop trusting native fullscreen
-        // on this device, and keep playing. Exit Full stays visible.
-        markNativeFsUnreliable();
+      if (isAndroidDevice() || sinceEngage < 3000) {
+        // Android: native fullscreen is only a bars-hiding enhancement;
+        // its exit (spontaneous wrapper teardown or system gesture) is
+        // NOT a user exit from landscape. Keep the latch and the rotated
+        // overlay, keep playing, Exit Full stays visible. A quick
+        // teardown also marks native fullscreen unreliable so it is not
+        // retried (no flicker loop).
+        if (sinceEngage < 3000) markNativeFsUnreliable();
         syncFullscreenRotation();
         scheduleFullscreenRotationChecks();
         startFsWatchdog();
         try { showYtControlsTemporarily(); } catch (e) {}
         setTimeout(restorePlaybackAfterFullscreen, 300);
       } else {
-        // Native fullscreen was stable, then the user left it with a system
-        // gesture/button: exit landscape cleanly, keep playing.
+        // Non-Android native fullscreen was stable, then the user left it
+        // with a system gesture/button: exit landscape cleanly.
         exitLandscapeFull();
       }
     } else {
@@ -1899,6 +2069,13 @@
   window.addEventListener('resize', () => {
     if (isLandscapeLocked) scheduleFullscreenRotationChecks();
   }, { passive: true });
+  try {
+    if (window.visualViewport && window.visualViewport.addEventListener) {
+      window.visualViewport.addEventListener('resize', () => {
+        if (isLandscapeLocked) scheduleFullscreenRotationChecks();
+      }, { passive: true });
+    }
+  } catch (e) {}
   try {
     if (screen.orientation && screen.orientation.addEventListener) {
       screen.orientation.addEventListener('change', () => {
@@ -3780,11 +3957,15 @@
     document.body.style.overflow = 'hidden';
     startFsWatchdog();
     scheduleFullscreenRotationChecks();
-    if (shouldUseNativeFullscreen()) {
-      // Real browser: native fullscreen + orientation lock give the true
-      // YouTube behaviour. If a wrapper tears it down spontaneously,
-      // onFullscreenChanged keeps the latch (see above) and this device
-      // stops using native fullscreen from then on.
+    if (isAndroidDevice()) {
+      // v4 Android: the stage is NEVER the fullscreen element and the
+      // orientation is NEVER locked. The inline-geometry rotated stage
+      // (already applied above) is the landscape presentation; root
+      // fullscreen is only a system-bars-hiding enhancement.
+      requestRootFullscreenEnhancement();
+    } else if (shouldUseNativeFullscreen()) {
+      // Desktop / non-Android browser: native stage fullscreen +
+      // orientation lock give the true YouTube behaviour.
       try {
         const req = st && (st.requestFullscreen || st.webkitRequestFullscreen);
         if (req) {
@@ -3797,9 +3978,6 @@
         try { st && st.webkitRequestFullscreen && st.webkitRequestFullscreen(); } catch (e2) {}
       }
     }
-    // In a WebView / unreliable device: no requestFullscreen, no
-    // orientation.lock at all -- the rotated overlay IS the fullscreen,
-    // so nothing can flip it back after a second.
     showYtControlsTemporarily();
     setTimeout(restorePlaybackAfterFullscreen, 350);
   };
@@ -3817,6 +3995,7 @@
     if (st) {
       st.classList.remove('pseudo-landscape');
       st.classList.remove('landscape-fill');
+      clearStageInlineGeometry(st);
     }
     document.body.classList.remove('in-landscape-full');
     if (btn) btn.textContent = '⛶ Full';
@@ -3826,7 +4005,7 @@
       else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
     } catch (e) {}
     try {
-      if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+      if (!isAndroidDevice() && screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
     } catch (e) {}
     if (wasLocked) {
       // Restore after the exit transition settles; position/src are preserved,

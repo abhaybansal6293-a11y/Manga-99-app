@@ -512,6 +512,46 @@
       max-width: none !important; max-height: none !important;
       min-height: 0 !important; transform: none !important; background: #000;
     }
+    /* Rotated fallback INSIDE native fullscreen: some Android WebViews accept
+       fullscreen but screen.orientation.lock() rejects or silently does
+       nothing (or auto-rotate is off), leaving a straight portrait player.
+       When JS sees the fullscreen viewport is still portrait it keeps
+       .pseudo-landscape on the stage; this higher-specificity rule stops the
+       :fullscreen rule above from cancelling the 90deg rotation. Swapped
+       dvh/dvw sizing makes the rotated stage exactly fill the portrait
+       screen as a landscape picture, controls included. */
+    .video-stage.pseudo-landscape:fullscreen,
+    .video-stage.pseudo-landscape:-webkit-full-screen {
+      position: fixed !important;
+      top: 50% !important;
+      left: 50% !important;
+      width: 100vh !important;
+      width: 100dvh !important;
+      height: 100vw !important;
+      height: 100dvw !important;
+      max-width: none !important;
+      max-height: none !important;
+      min-height: 0 !important;
+      transform: translate(-50%, -50%) rotate(90deg) !important;
+      transform-origin: center center !important;
+      background: #000 !important;
+    }
+    /* Pseudo-fullscreen (no native fullscreen) while the device itself is
+       already landscape: fill the screen straight, no rotation needed. */
+    .video-stage.landscape-fill {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      width: 100dvw !important;
+      height: 100vh !important;
+      height: 100dvh !important;
+      max-width: none !important;
+      max-height: none !important;
+      min-height: 0 !important;
+      transform: none !important;
+      z-index: 99999 !important;
+      background: #000 !important;
+    }
     @media (prefers-reduced-motion: reduce) {
       .splash-sparkle { animation: none; }
       .hero-slide-layer, .yt-overlay { transition: none; }
@@ -1696,24 +1736,77 @@
     }
   });
 
+  // --- Reliable landscape: rotate by CSS if the device will not rotate ---
+  // Native fullscreen + screen.orientation.lock('landscape') is not enough on
+  // many Android phones/WebViews: the lock can reject, be unavailable, or
+  // silently do nothing (auto-rotate off), leaving a straight portrait
+  // fullscreen. So while "Full" is active we watch the ACTUAL viewport
+  // aspect: portrait => keep the 90deg rotated stage (works inside native
+  // fullscreen too, see .pseudo-landscape:fullscreen CSS); landscape =>
+  // drop the rotation and fill the screen straight. This only toggles
+  // classes on the stage -- it never touches the video/iframe, so playback
+  // position and embed src are preserved exactly as before.
+  let fsRotateCheckTimers = [];
+  function syncFullscreenRotation() {
+    const st = document.getElementById('videoStage');
+    if (!st) return;
+    if (!isLandscapeLocked) {
+      st.classList.remove('pseudo-landscape');
+      st.classList.remove('landscape-fill');
+      return;
+    }
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    const portrait = window.innerHeight > window.innerWidth;
+    if (portrait) {
+      // Screen did not rotate: present landscape by rotating the stage.
+      st.classList.add('pseudo-landscape');
+      st.classList.remove('landscape-fill');
+    } else {
+      // Real landscape (lock worked, user rotated, or desktop): straight.
+      st.classList.remove('pseudo-landscape');
+      if (fsEl && fsEl === st) st.classList.remove('landscape-fill');
+      else st.classList.add('landscape-fill'); // pseudo-fullscreen fill
+    }
+  }
+  function scheduleFullscreenRotationChecks() {
+    fsRotateCheckTimers.forEach(t => clearTimeout(t));
+    fsRotateCheckTimers = [0, 80, 200, 450, 900, 1500].map(ms =>
+      setTimeout(syncFullscreenRotation, ms));
+  }
+  function clearFullscreenRotationChecks() {
+    fsRotateCheckTimers.forEach(t => clearTimeout(t));
+    fsRotateCheckTimers = [];
+  }
+  function tryLockLandscape() {
+    try {
+      if (screen.orientation && screen.orientation.lock) {
+        const lp = screen.orientation.lock('landscape');
+        if (lp && typeof lp.then === 'function') {
+          // Whether the lock works or rejects, re-check the real aspect:
+          // success => rotation fallback removed; failure => it stays.
+          lp.then(scheduleFullscreenRotationChecks, scheduleFullscreenRotationChecks);
+        }
+      }
+    } catch (e) {}
+    scheduleFullscreenRotationChecks();
+  }
+
   function onFullscreenChanged() {
     const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
     fsTransitionUntil = Date.now() + 1500;
     if (fsEl) {
-      // Native fullscreen is active on the stage; drop the rotation fallback.
-      const st = document.getElementById('videoStage');
-      if (st && fsEl === st) st.classList.remove('pseudo-landscape');
-      try {
-        if (screen.orientation && screen.orientation.lock) {
-          const lp = screen.orientation.lock('landscape');
-          if (lp && typeof lp.catch === 'function') lp.catch(() => {});
-        }
-      } catch (e) {}
+      // Native fullscreen is active. Do NOT blindly drop the rotation
+      // fallback: first try the orientation lock, then let the aspect
+      // checks decide. If the viewport stays portrait, the rotated stage
+      // remains, so the picture is landscape either way.
+      syncFullscreenRotation();
+      tryLockLandscape();
       setTimeout(restorePlaybackAfterFullscreen, 300);
     } else if (isLandscapeLocked) {
       // User exited via system gesture/button: sync UI, keep playing.
       exitLandscapeFull();
     } else {
+      syncFullscreenRotation();
       setTimeout(restorePlaybackAfterFullscreen, 300);
     }
   }
@@ -1721,8 +1814,19 @@
   document.addEventListener('webkitfullscreenchange', onFullscreenChanged);
   window.addEventListener('orientationchange', () => {
     fsTransitionUntil = Date.now() + 1500;
+    scheduleFullscreenRotationChecks();
     setTimeout(restorePlaybackAfterFullscreen, 400);
   }, { passive: true });
+  window.addEventListener('resize', () => {
+    if (isLandscapeLocked) scheduleFullscreenRotationChecks();
+  }, { passive: true });
+  try {
+    if (screen.orientation && screen.orientation.addEventListener) {
+      screen.orientation.addEventListener('change', () => {
+        if (isLandscapeLocked) scheduleFullscreenRotationChecks();
+      });
+    }
+  } catch (e) {}
 
   function playUiSound(type) {
     if (!soundOn) return;
@@ -3587,9 +3691,12 @@
     const btn = document.getElementById('fullToggleBtn');
     markFullscreenTransition();
     isLandscapeLocked = true;
-    // Pseudo-landscape is the fallback; if native fullscreen on the stage
-    // succeeds, the :fullscreen CSS overrides the rotation transform.
-    if (st) st.classList.add('pseudo-landscape');
+    // Rotate immediately if the viewport is portrait, so the picture is
+    // landscape from the first moment. If native fullscreen + orientation
+    // lock then rotate the real screen, the aspect checks remove the CSS
+    // rotation; if the lock fails or does nothing, the rotation stays --
+    // including inside native fullscreen.
+    syncFullscreenRotation();
     document.body.classList.add('in-landscape-full');
     if (btn) btn.textContent = '✕ Exit Full';
     document.body.style.overflow = 'hidden';
@@ -3597,17 +3704,14 @@
       const req = st && (st.requestFullscreen || st.webkitRequestFullscreen);
       if (req) {
         const p = req.call(st);
-        if (p && typeof p.catch === 'function') p.catch(() => {}); // pseudo-landscape fallback stays
+        if (p && typeof p.then === 'function') {
+          p.then(scheduleFullscreenRotationChecks, scheduleFullscreenRotationChecks);
+        }
       }
     } catch (e) {
       try { st && st.webkitRequestFullscreen && st.webkitRequestFullscreen(); } catch (e2) {}
     }
-    try {
-      if (screen.orientation && screen.orientation.lock) {
-        const lp = screen.orientation.lock('landscape');
-        if (lp && typeof lp.catch === 'function') lp.catch(() => {});
-      }
-    } catch (e) {}
+    tryLockLandscape();
     showYtControlsTemporarily();
     setTimeout(restorePlaybackAfterFullscreen, 350);
   };
@@ -3618,7 +3722,11 @@
     const wasLocked = isLandscapeLocked;
     if (wasLocked) markFullscreenTransition();
     isLandscapeLocked = false;
-    if (st) st.classList.remove('pseudo-landscape');
+    clearFullscreenRotationChecks();
+    if (st) {
+      st.classList.remove('pseudo-landscape');
+      st.classList.remove('landscape-fill');
+    }
     document.body.classList.remove('in-landscape-full');
     if (btn) btn.textContent = '⛶ Full';
     document.body.style.overflow = '';

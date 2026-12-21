@@ -3497,6 +3497,10 @@
 
   function safePlayVideo(v) {
     if (!v || !v.src) return;
+    if (document.hidden || document.getElementById('playerScreen')?.style.display !== 'flex') {
+      hardStopVideoAudio(v);
+      return;
+    }
     const tok = ++videoSessionToken;
     try {
       v.muted = false;
@@ -3562,6 +3566,13 @@
     try {
       if (document.pictureInPictureElement && document.exitPictureInPicture) {
         document.exitPictureInPicture().catch(() => {});
+      }
+    } catch (e) {}
+
+    // Clear Android / browser MediaSession controls so background audio notification stops immediately.
+    try {
+      if ('mediaSession' in navigator) {
+        navigator.mediaSession.playbackState = 'none';
       }
     } catch (e) {}
 
@@ -4926,7 +4937,8 @@
   });
 
   function stopPlaybackWhenAppLeaves() {
-    // Stop both native video and embedded playback when the app is backgrounded.
+    // Stop both native video and embedded playback immediately when app is closed,
+    // minimized, or the Android 3-lines (Recents) menu is pressed.
     forceStopAllPlayerAudio();
     pausedVideoOnTabSwitch = false;
     try {
@@ -4937,9 +4949,12 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopPlaybackWhenAppLeaves();
     // Deliberately do not auto-resume when the app returns to the foreground.
-    // The viewer must press Play again, preventing unexpected background audio.
   });
+  // Android 3-lines (Recents / Overview) button triggers window blur even before visibilitychange
+  window.addEventListener('blur', stopPlaybackWhenAppLeaves);
   window.addEventListener('freeze', stopPlaybackWhenAppLeaves);
+  document.addEventListener('pause', stopPlaybackWhenAppLeaves, false);
+  window.addEventListener('unload', stopPlaybackWhenAppLeaves);
 
   const ADMIN_GMAIL_ID = 'abhaybansal6293@gmail.com';
   let gmailAuthMode = 'signup';

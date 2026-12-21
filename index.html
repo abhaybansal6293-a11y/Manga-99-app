@@ -70,7 +70,7 @@
 
     /* मुख्य हेडर */
     header {
-      position: sticky; top: 0; z-index: 120; background: rgba(7, 8, 12, 0.95); backdrop-filter: blur(12px);
+      position: sticky; top: 0; z-index: 120; background: rgba(7, 8, 12, 0.98); /* no backdrop-filter: sticky blur repaints on every scroll frame */
       border-bottom: 1px solid var(--border); padding: 10px 12px; display: flex; align-items: center; justify-content: space-between;
     }
     .brand { display: flex; align-items: center; gap: 8px; }
@@ -96,7 +96,7 @@
       position: relative; height: 375px; border-radius: 0 0 18px 18px; overflow: hidden;
       background: #141720; border-bottom: 1px solid var(--border); box-shadow: 0 12px 28px rgba(0,0,0,0.5);
     }
-    .hero-card img { width: 100%; height: 100%; object-fit: cover; object-position: center top; filter: brightness(0.84); transition: opacity 0.35s ease; display: block; }
+    .hero-card img { width: 100%; height: 100%; object-fit: cover; object-position: center top; transition: opacity 0.35s ease; display: block; }
     .hero-grad {
       position: absolute; inset: 0; background: linear-gradient(to top, #07080c 10%, rgba(7,8,12,0.72) 45%, rgba(7,8,12,0.12) 100%);
       padding: 16px 16px 24px; display: flex; flex-direction: column; justify-content: flex-end;
@@ -122,7 +122,7 @@
     /* सेक्शन हेडर, स्क्रॉल रो और Crunchyroll क्लीन पोस्टर कार्ड */
     .sec-head { padding: 14px 14px 8px; display: flex; justify-content: space-between; align-items: center; }
     .sec-title { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
-    .h-row { display: flex; gap: 11px; overflow-x: auto; padding: 0 14px 8px; scrollbar-width: none; scroll-snap-type: x mandatory; scroll-behavior: smooth; }
+    .h-row { display: flex; gap: 11px; overflow-x: auto; padding: 0 14px 8px; scrollbar-width: none; scroll-snap-type: x proximity; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
     .h-row::-webkit-scrollbar { display: none; }
     .poster-card {
       background: transparent; border: none; border-radius: 8px; overflow: hidden;
@@ -412,7 +412,7 @@
     .hero-card { touch-action: pan-y; }
 
     /* Crunchyroll-Style Continue Watching Wide Landscape Card */
-    .cw-row { display: flex; gap: 12px; overflow-x: auto; padding: 0 14px 10px; scrollbar-width: none; scroll-snap-type: x mandatory; scroll-behavior: smooth; }
+    .cw-row { display: flex; gap: 12px; overflow-x: auto; padding: 0 14px 10px; scrollbar-width: none; scroll-snap-type: x proximity; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
     .cw-row::-webkit-scrollbar { display: none; }
     .cr-cw-card {
       position: relative; flex: 0 0 84%; max-width: 340px; aspect-ratio: 16 / 9;
@@ -499,13 +499,22 @@
       font-size: 12px; font-weight: 900; box-shadow: 0 3px 10px rgba(0,0,0,0.75);
     }
 
-    /* --- ULTRA-FAST PERFORMANCE & GPU RENDERING --- */
-    .poster-card, .trend-item, .hist-card {
-      transform: translateZ(0);
+    /* --- PERFORMANCE: skip off-screen card rendering; avoid a GPU layer per card --- */
+    .grid-2 .poster-card, .trend-item, .hist-card {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 210px;
     }
-    .hero-slide-layer, .yt-overlay, .video-stage {
-      transform: translateZ(0);
-      backface-visibility: hidden;
+    .trend-item, .hist-card { contain-intrinsic-size: auto 72px; }
+    .hero-slide-layer { backface-visibility: hidden; }
+    /* Native fullscreen on the stage itself: fill screen, no rotation transform */
+    .video-stage:fullscreen, .video-stage:-webkit-full-screen {
+      width: 100% !important; height: 100% !important;
+      max-width: none !important; max-height: none !important;
+      min-height: 0 !important; transform: none !important; background: #000;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .splash-sparkle { animation: none; }
+      .hero-slide-layer, .yt-overlay { transition: none; }
     }
 
 
@@ -913,7 +922,7 @@
           <div style="font-size:14px; font-weight:800;">📂 अपलोड की गई सीरीज़ व एपिसोड्स</div>
           <button type="button" class="p-pill" onclick="clearAdminSearch()">साफ़ करें</button>
         </div>
-        <input type="text" class="inp" id="adminSearchInp" placeholder="🔍 Search anime (एनिमे नाम, भाषा या एपिसोड खोजें)..." oninput="renderAdminSeriesOnly()" onkeyup="renderAdminSeriesOnly()" />
+        <input type="text" class="inp" id="adminSearchInp" placeholder="🔍 Search anime (एनिमे नाम, भाषा या एपिसोड खोजें)..." oninput="debouncedAdminSearch()" />
         <div id="adminSeriesList" style="margin-top:8px;"></div>
       </div>
 
@@ -947,8 +956,8 @@
     </div>
 
     <div class="video-stage" id="videoStage">
-      <video id="mainVideo" controls playsinline webkit-playsinline disablepictureinpicture disableremoteplayback preload="auto" onloadedmetadata="hideFastLoader()" onloadeddata="hideFastLoader()" oncanplay="hideFastLoader()" oncanplaythrough="hideFastLoader()" onseeked="hideFastLoader()" ontimeupdate="hideFastLoader(); onVideoProgress()" onended="onVideoComplete()" onwaiting="onVideoBuffering()" onstalled="onVideoBuffering()" onplaying="hideFastLoader()" onerror="videoPlaybackError()"><track id="mainSubtitleTrack" kind="subtitles" srclang="hi" label="Subtitles" /></video>
-      <iframe id="mainEmbedFrame" style="display:none; position:relative; z-index:26; width:100%; height:100%; border:none; background:#000;" allowfullscreen allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>
+      <video id="mainVideo" controls playsinline webkit-playsinline disablepictureinpicture disableremoteplayback preload="metadata" onloadedmetadata="hideFastLoader()" onloadeddata="hideFastLoader()" oncanplay="hideFastLoader()" oncanplaythrough="hideFastLoader()" onseeked="hideFastLoader(); saveProgressNow()" ontimeupdate="hideFastLoader(); onVideoProgress()" onended="onVideoComplete()" onpause="saveProgressNow()" onwaiting="onVideoBuffering()" onstalled="onVideoBuffering()" onplaying="hideFastLoader()" onerror="videoPlaybackError()"><track id="mainSubtitleTrack" kind="subtitles" srclang="hi" label="Subtitles" /></video>
+      <iframe id="mainEmbedFrame" title="वीडियो प्लेयर" loading="lazy" style="display:none; position:relative; z-index:26; width:100%; height:100%; border:none; background:#000;" allowfullscreen allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>
 
       <div class="buffering-center-box" id="fastLoaderPill">
         <div class="circular-spinner"></div>
@@ -977,18 +986,18 @@
 
         <div class="yt-center-controls">
           <button class="yt-c-btn ep-skip" id="ytPrevEpBtn" onclick="event.stopPropagation(); playAdjacentEpisode(-1)" title="पिछला Ep">⏮</button>
-          <button class="yt-c-btn" onclick="event.stopPropagation(); skipSeconds(-10)">-10s</button>
-          <button class="yt-c-btn main-play" id="ytPlayPauseBtn" onclick="event.stopPropagation(); togglePlayPause()">⏸</button>
-          <button class="yt-c-btn" onclick="event.stopPropagation(); skipSeconds(10)">+10s</button>
+          <button class="yt-c-btn" aria-label="10 सेकंड पीछे" onclick="event.stopPropagation(); skipSeconds(-10)">-10s</button>
+          <button class="yt-c-btn main-play" id="ytPlayPauseBtn" aria-label="चलाएं या रोकें" onclick="event.stopPropagation(); togglePlayPause()">⏸</button>
+          <button class="yt-c-btn" aria-label="10 सेकंड आगे" onclick="event.stopPropagation(); skipSeconds(10)">+10s</button>
           <button class="yt-c-btn ep-skip" id="ytNextEpBtn" onclick="event.stopPropagation(); playAdjacentEpisode(1)" title="अगला Ep">⏭</button>
         </div>
 
         <div class="yt-bottom-bar">
-          <input type="range" class="yt-seek" id="ytSeekBar" min="0" max="100" value="0" step="0.1" oninput="onYtSeek(event)" onclick="event.stopPropagation()" />
+          <input type="range" class="yt-seek" id="ytSeekBar" aria-label="वीडियो आगे-पीछे करें" min="0" max="100" value="0" step="0.1" oninput="onYtSeek(event)" onclick="event.stopPropagation()" />
           <div class="yt-bottom-row">
             <span id="ytTimeLabel">00:00 / 00:00</span>
             <div style="display:flex; gap:6px; align-items:center;">
-              <button class="yt-pill" id="fullToggleBtn" onclick="event.stopPropagation(); toggleLandscapeFull()">⛶ Full</button>
+              <button class="yt-pill" id="fullToggleBtn" aria-label="फ़ुल स्क्रीन" onclick="event.stopPropagation(); toggleLandscapeFull()">⛶ Full</button>
             </div>
           </div>
         </div>
@@ -1195,7 +1204,7 @@
       if (!stateObj || !Array.isArray(stateObj.animeList) || !stateObj.animeList.length) return;
       const db = await openFullBackupDB();
       const tx = db.transaction('snapshots', 'readwrite');
-      tx.objectStore('snapshots').put({ key: 'latest_valid', data: JSON.parse(JSON.stringify(stateObj)), savedAt: Date.now() });
+      tx.objectStore('snapshots').put({ key: 'latest_valid', data: stateObj, savedAt: Date.now() }); // IDB structured-clones on put
       await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = rej; });
       db.close();
     } catch (e) {}
@@ -1320,7 +1329,7 @@
     const sp = document.getElementById('splashScreen');
     if (sp) { sp.style.opacity = '0'; setTimeout(() => { sp.style.display = 'none'; }, 420); }
   }
-  setTimeout(hideSplash, 6200);
+  setTimeout(hideSplash, 3000);
 
   (function startExactVideoSplash() {
     const canvas = document.getElementById('splashCanvas');
@@ -1353,15 +1362,21 @@
       };
     });
 
+    // Cache canvas size: resizing the canvas every animation frame reallocates
+    // its backing store 60x/sec and was a major cause of startup lag/hang.
+    let splashSize = null;
     function resize() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (splashSize) return splashSize;
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const w = window.innerWidth || 360;
       const h = window.innerHeight || 740;
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      return { w, h };
+      splashSize = { w, h };
+      return splashSize;
     }
+    window.addEventListener('resize', () => { splashSize = null; }, { passive: true });
 
     function drawWingedCrest(cx, cy, scale, glowBoost) {
       ctx.save();
@@ -1530,6 +1545,8 @@
 
     function renderFrame(now) {
       if (!splashEl || splashEl.style.display === 'none') return;
+      if (document.hidden) { requestAnimationFrame(renderFrame); return; }
+      if ((now - startTime) / 1000 > 3.6) return; // splash is gone; stop the loop for good
       const { w, h } = resize();
       const elapsed = (now - startTime) / 1000; // in seconds
 
@@ -1590,7 +1607,7 @@
       // Phase 1+ (0.55s+): Winged M99 crest & crackling lightning ring
       const crestProgress = Math.max(0, Math.min(1, (elapsed - 0.55) / 0.55));
       if (crestProgress > 0) {
-        const burstWave = elapsed >= 4.2 ? Math.sin(Math.min(1, (elapsed - 4.2) / 1.3) * Math.PI) : 0;
+        const burstWave = elapsed >= 2.0 ? Math.sin(Math.min(1, (elapsed - 2.0) / 0.9) * Math.PI) : 0;
         const ringRadius = 86 * baseScale;
 
         drawLightningCircle(cx, cy, ringRadius, elapsed);
@@ -1663,7 +1680,7 @@
       exitLandscapeFull();
       history.pushState({ m99Page: 'player' }, '');
     } else if (pScreen && pScreen.style.display === 'flex') {
-      forceStopAllPlayerAudio();
+      saveProgressNow();
       closePlayer(true);
       history.pushState({ m99Page: 'home' }, '');
     } else if (aModal && aModal.style.display === 'flex') {
@@ -1679,15 +1696,33 @@
     }
   });
 
-  window.addEventListener('pagehide', () => {
-    stopPlaybackWhenAppLeaves();
-  });
-
-  document.addEventListener('fullscreenchange', () => {
-    if (!document.fullscreenElement && !document.webkitFullscreenElement && isLandscapeLocked) {
+  function onFullscreenChanged() {
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    fsTransitionUntil = Date.now() + 1500;
+    if (fsEl) {
+      // Native fullscreen is active on the stage; drop the rotation fallback.
+      const st = document.getElementById('videoStage');
+      if (st && fsEl === st) st.classList.remove('pseudo-landscape');
+      try {
+        if (screen.orientation && screen.orientation.lock) {
+          const lp = screen.orientation.lock('landscape');
+          if (lp && typeof lp.catch === 'function') lp.catch(() => {});
+        }
+      } catch (e) {}
+      setTimeout(restorePlaybackAfterFullscreen, 300);
+    } else if (isLandscapeLocked) {
+      // User exited via system gesture/button: sync UI, keep playing.
       exitLandscapeFull();
+    } else {
+      setTimeout(restorePlaybackAfterFullscreen, 300);
     }
-  });
+  }
+  document.addEventListener('fullscreenchange', onFullscreenChanged);
+  document.addEventListener('webkitfullscreenchange', onFullscreenChanged);
+  window.addEventListener('orientationchange', () => {
+    fsTransitionUntil = Date.now() + 1500;
+    setTimeout(restorePlaybackAfterFullscreen, 400);
+  }, { passive: true });
 
   function playUiSound(type) {
     if (!soundOn) return;
@@ -1735,12 +1770,25 @@
     } catch (e) {}
     return '';
   }
+  const _jsonCache = new Map();
   function readJSON(key, fallback) {
-    try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
-    catch (e) { return fallback; }
+    try {
+      const v = localStorage.getItem(key);
+      if (!v) { _jsonCache.delete(key); return fallback; }
+      const hit = _jsonCache.get(key);
+      if (hit && hit.raw === v) return hit.value;
+      const value = JSON.parse(v);
+      _jsonCache.set(key, { raw: v, value });
+      return value;
+    } catch (e) { return fallback; }
   }
   function writeJSON(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+    try {
+      const raw = JSON.stringify(value);
+      localStorage.setItem(key, raw);
+      _jsonCache.set(key, { raw, value });
+      return true;
+    }
     catch (e) {
       if (key === 'm99_fb_cache' && value && Array.isArray(value.animeList)) {
         try {
@@ -1928,13 +1976,14 @@
     }
   };
 
-  function renderPosterImgTag(posterUrl, titleText, extraStyle = '') {
+  function renderPosterImgTag(posterUrl, titleText, extraStyle = '', eager = false) {
     const clean = safeMediaUrl(posterUrl, 'image');
     const styleAttr = extraStyle ? ` style="${extraStyle}"` : '';
+    const loadAttr = eager ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
     if (!clean) {
-      return `<img src="${FALLBACK_POSTER_SVG}"${styleAttr} loading="lazy" decoding="async" alt="${escapeHtml(titleText)}" />`;
+      return `<img src="${FALLBACK_POSTER_SVG}"${styleAttr} ${loadAttr} decoding="async" alt="${escapeHtml(titleText)}" />`;
     }
-    return `<img src="${escapeHtml(clean)}" data-orig-src="${escapeHtml(clean)}"${styleAttr} loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="${escapeHtml(titleText)}" onerror="handlePosterImgError(this)" />`;
+    return `<img src="${escapeHtml(clean)}" data-orig-src="${escapeHtml(clean)}"${styleAttr} ${loadAttr} decoding="async" referrerpolicy="no-referrer" alt="${escapeHtml(titleText)}" onerror="handlePosterImgError(this)" />`;
   }
 
   const initialCached = readJSON('m99_fb_cache', null);
@@ -1952,6 +2001,21 @@
 
   let lastCloudHash = '';
   let cloudListenerRevision = 0;
+  // Writing the whole catalogue to localStorage + IndexedDB on every cloud
+  // change (even a single view/like) blocked the main thread. Coalesce it.
+  let cloudPersistTimer = null;
+  function scheduleCloudCachePersist() {
+    clearTimeout(cloudPersistTimer);
+    cloudPersistTimer = setTimeout(() => {
+      cloudPersistTimer = null;
+      writeJSON('m99_fb_cache', cloudState);
+      savePostersToIDB(cloudState.animeList);
+      saveFullSnapshotIDB(cloudState);
+      if (isCurrentAdminSession() && Array.isArray(cloudState.animeList) && cloudState.animeList.length > 0) {
+        saveAdminOnlyAutoBackup();
+      }
+    }, 5000);
+  }
   onValue(fbRootRef, (snapshot) => {
     cloudListenerRevision += 1;
     const val = snapshot.val();
@@ -1959,19 +2023,14 @@
     if (rawJson === lastCloudHash) return;
     lastCloudHash = rawJson;
     normalizeFirebaseData(val);
-    savePostersToIDB(cloudState.animeList);
-    saveFullSnapshotIDB(cloudState);
+    scheduleCloudCachePersist();
     hydratePostersFromIDB(cloudState.animeList).then(restored => {
       if (restored && document.getElementById('playerScreen')?.style.display !== 'flex') {
         renderEverything();
       }
     });
-    writeJSON('m99_fb_cache', cloudState);
     const badge = document.getElementById('liveBadge');
     if (badge) badge.textContent = 'Live Online ✓';
-    if (isCurrentAdminSession() && Array.isArray(cloudState.animeList) && cloudState.animeList.length > 0) {
-      saveAdminOnlyAutoBackup();
-    }
     const curSavedGmail = (localStorage.getItem('m99_user_gmail') || '').trim().toLowerCase();
     if (curSavedGmail) applyGmailProfileSync(curSavedGmail);
     const isPlayerOpen = document.getElementById('playerScreen')?.style.display === 'flex';
@@ -2156,7 +2215,9 @@
     const v = document.getElementById('mainVideo');
     if (v) {
       if (!v.paused && pScreen && pScreen.style.display === 'flex') pausedVideoOnTabSwitch = true;
-      hardStopVideoAudio(v);
+      capturePlaybackState();
+      saveProgressNow();
+      try { v.pause(); } catch (e) {} // keep src/time: resume bar continues here
     }
     if (pScreen && pScreen.style.display === 'flex') {
       pScreen.style.display = 'none';
@@ -2178,6 +2239,7 @@
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
     document.getElementById(id).classList.add('active');
     if (btn) btn.classList.add('active');
+    if (id === 'tabAnime') renderEverything();
     if (id === 'tabSearch') renderSearch();
     if (id === 'tabHistory') renderHistoryAndSchedule();
     if (id === 'tabProfile') refreshProfile();
@@ -2192,7 +2254,9 @@
   };
 
   const SESSION_SHUFFLE_SEED = Math.floor(Math.random() * 999999) + 1;
+  const _seriesTsCache = new WeakMap();
   function getSeriesLatestTimestamp(a) {
+    if (a && _seriesTsCache.has(a)) return _seriesTsCache.get(a);
     let maxTs = 0;
     (a?.episodes || []).forEach(ep => {
       const ts = Number(ep.createdAt || 0);
@@ -2202,13 +2266,17 @@
       const parsed = Number(String(a.id).split('_')[1] || 0);
       if (Number.isFinite(parsed)) maxTs = parsed;
     }
+    if (a) _seriesTsCache.set(a, maxTs);
     return maxTs;
   }
 
   // मुख्य स्क्रीन पर सभी एनिमे दिखेंगे (20-25 वाली सीमा पूरी तरह हटा दी गई है)
+  let _homePoolCache = null;
   function getActiveHomePool() {
+    if (_homePoolCache) return _homePoolCache;
     const all = [...(cloudState.animeList || [])];
     all.sort((a, b) => getSeriesLatestTimestamp(b) - getSeriesLatestTimestamp(a));
+    _homePoolCache = all;
     return all;
   }
 
@@ -2300,16 +2368,36 @@
     }).join('');
   }
 
+  let _renderQueued = false;
+  let _renderPendingAfterPlayer = false;
   function renderEverything() {
+    // Coalesce bursts (cache load + Firebase echo + hydrate) into one paint,
+    // and never rebuild the home DOM behind the open player (playback jank).
+    if (document.getElementById('playerScreen')?.style.display === 'flex') {
+      _renderPendingAfterPlayer = true;
+      return;
+    }
+    if (_renderQueued) return;
+    _renderQueued = true;
+    requestAnimationFrame(() => {
+      _renderQueued = false;
+      renderEverythingNow();
+    });
+  }
+  function renderEverythingNow() {
+    _homePoolCache = null;
     preconnectFirstVideoOrigin();
     evaluate24hAdPass();
-    renderHeroBanner();
-    renderContinueWatching();
-    renderLatestUnique();
-    renderCrunchyrollRows();
-    renderRecommended();
-    renderSearch();
-    renderHistoryAndSchedule();
+    const activeTab = document.querySelector('.tab-page.active')?.id || 'tabAnime';
+    if (activeTab === 'tabAnime') {
+      renderHeroBanner();
+      renderContinueWatching();
+      renderLatestUnique();
+      renderCrunchyrollRows();
+      renderRecommended();
+    }
+    if (activeTab === 'tabSearch') renderSearch();
+    if (activeTab === 'tabHistory') renderHistoryAndSchedule();
     refreshProfile();
     refreshGmailProfileUI();
     if (isCurrentAdminSession()) { activateAdminPrivilegesAuto(localStorage.getItem('m99_user_gmail') || ''); }
@@ -2365,7 +2453,7 @@
           const active = idx === heroSlideIdx;
           return `
             <div class="hero-slide-layer" id="heroSlide_${idx}" style="opacity:${active ? '1' : '0'}; pointer-events:${active ? 'auto' : 'none'};">
-              ${renderPosterImgTag(top.poster, top.title)}
+              ${renderPosterImgTag(top.poster, top.title, '', idx === heroSlideIdx)}
               <div class="hero-grad">
                 <span class="trending-tag">TRENDING ★ ${idx + 1}</span>
                 <div class="hero-title">${escapeHtml(top.title)}</div>
@@ -2395,7 +2483,7 @@
       }, { passive: true });
 
       heroAutoTimer = setInterval(() => {
-        if (document.hidden || document.getElementById('playerScreen')?.style.display === 'flex') return;
+        if (document.hidden || document.getElementById('playerScreen')?.style.display === 'flex' || !document.getElementById('tabAnime')?.classList.contains('active')) return;
         heroSlideIdx = (heroSlideIdx + 1) % heroBannerList.length;
         updateHeroSlideVisuals();
       }, 4500);
@@ -2507,7 +2595,7 @@
       { key: 'कॉमेडी', label: '😂 कॉमेडी (Comedy)' }
     ];
     genreWrap.innerHTML = genres.map(g => {
-      const items = homePool.filter(a => (Array.isArray(a.genres) && a.genres.includes(g.key)) || (a.mood || '') === g.key);
+      const items = homePool.filter(a => (Array.isArray(a.genres) && a.genres.includes(g.key)) || (a.mood || '') === g.key).slice(0, 20);
       if (!items.length) return '';
       return `
         <div class="sec-head"><div class="sec-title">${g.label}</div></div>
@@ -2603,7 +2691,7 @@
   let searchDebounceTimer = null;
   window.debouncedSearch = () => {
     clearTimeout(searchDebounceTimer);
-    searchDebounceTimer = setTimeout(() => renderSearch(), 110);
+    searchDebounceTimer = setTimeout(() => renderSearch(), 180);
   };
 
   window.renderSearch = () => {
@@ -2615,13 +2703,14 @@
           return (a.title || '').toLowerCase().includes(q) || gText.includes(q) || (a.lang || '').toLowerCase().includes(q);
         })
       : allSorted.slice(0, 10);
-    document.getElementById('trendingSearchList').innerHTML = list.length ? list.map((a, i) => {
+    const shownList = list.slice(0, 60);
+    document.getElementById('trendingSearchList').innerHTML = shownList.length ? shownList.map((a, i) => {
       const poster = safeMediaUrl(a.poster, 'image');
       return `
       <div class="trend-item" onclick="saveRecentSearch(${jsArg(a.title)}); launchPlayer(${jsArg(a.id)})">
         <div class="trend-left">
           <span class="trend-num">${i + 1}</span>
-          <img class="trend-poster" src="${escapeHtml(poster || FALLBACK_POSTER_SVG)}" data-orig-src="${escapeHtml(poster)}" referrerpolicy="no-referrer" alt="${escapeHtml(a.title)}" onerror="handlePosterImgError(this)" />
+          <img class="trend-poster" src="${escapeHtml(poster || FALLBACK_POSTER_SVG)}" data-orig-src="${escapeHtml(poster)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="${escapeHtml(a.title)}" onerror="handlePosterImgError(this)" />
           <div style="min-width:0;">
             <div style="font-weight:800; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(a.title)}</div>
             <div style="font-size:11px; color:var(--muted); margin-top:2px;">${escapeHtml(getCardTopBadgeText(a))} • ${escapeHtml(a.lang || 'Hindi dub')} • ${(Array.isArray(a.genres) ? a.genres.slice(0, 3).join(', ') : escapeHtml(a.mood || ''))}</div>
@@ -2643,7 +2732,7 @@
     const hist = readJSON('m99_history', []);
     document.getElementById('fullHistoryList').innerHTML = hist.length ? hist.map((h, i) => {
       const poster = safeMediaUrl(h.poster, 'image');
-      return `<div class="hist-card"><div style="display:flex; align-items:center; gap:10px; flex:1; cursor:pointer;" onclick="launchPlayer(${jsArg(h.animeId)}, ${Number(h.epIdx) || 0})">${poster ? `<img src=\"${escapeHtml(poster)}\" style="width:58px; height:44px; border-radius:8px; object-fit:cover;" />` : `<img src=\"data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='47%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='42' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='18'%3EPoster Unavailable%3C/text%3E%3C/svg%3E\" loading=\"lazy\" decoding=\"async\" />`}<div><b>${escapeHtml(h.title)} S${escapeHtml(h.season || 1)} Ep${escapeHtml(h.epNum)}</b><div style="font-size:11px; color:var(--primary);">▶ यहीं से देखें (${escapeHtml(h.timeStr || '0m 10s')})</div></div></div><button class="p-pill" onclick="removeHistoryItem(${i})">🗑️</button></div>`;
+      return `<div class="hist-card"><div style="display:flex; align-items:center; gap:10px; flex:1; cursor:pointer;" onclick="launchPlayer(${jsArg(h.animeId)}, ${Number(h.epIdx) || 0})">${poster ? `<img src=\"${escapeHtml(poster)}\" loading="lazy" decoding="async" alt="" data-retry-count="2" onerror="handlePosterImgError(this)" style="width:58px; height:44px; border-radius:8px; object-fit:cover;" />` : `<img src=\"data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'%3E%3Crect width='400' height='600' fill='%23161922'/%3E%3Ctext x='50%25' y='47%25' dominant-baseline='middle' text-anchor='middle' fill='%23ff5e00' font-family='sans-serif' font-size='42' font-weight='bold'%3EMANGA 99%3C/text%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%238e96aa' font-family='sans-serif' font-size='18'%3EPoster Unavailable%3C/text%3E%3C/svg%3E\" loading=\"lazy\" decoding=\"async\" />`}<div><b>${escapeHtml(h.title)} S${escapeHtml(h.season || 1)} Ep${escapeHtml(h.epNum)}</b><div style="font-size:11px; color:var(--primary);">▶ यहीं से देखें (${escapeHtml(h.timeStr || '0m 10s')})</div></div></div><button class="p-pill" onclick="removeHistoryItem(${i})">🗑️</button></div>`;
     }).join('') : `<div style="text-align:center; color:var(--muted); font-size:12px; padding:16px;">इतिहास खाली है।</div>`;
 
     const offBox = document.getElementById('offlineVaultList');
@@ -2669,7 +2758,7 @@
       history.pushState({ m99Page: 'player' }, '');
       pScreen.style.display = 'flex';
       const v = document.getElementById('mainVideo');
-      if (v && v.src) { v.muted = false; v.play().catch(() => {}); }
+      if (v && v.getAttribute('src')) { v.muted = false; v.volume = 1; safePlayVideo(v); }
       pausedVideoOnTabSwitch = false;
     }
   };
@@ -2889,8 +2978,10 @@
     if (!safe) return;
 
     const vid = document.getElementById('mainVideo');
+    if ((vid.getAttribute('src') || '') === safe) return; // same stream: don't restart
     const curTime = Number(vid.currentTime) || 0;
     const wasPaused = vid.paused;
+    const curRate = vid.playbackRate;
     showFastLoader();
     vid.src = safe;
     vid.addEventListener('loadedmetadata', () => {
@@ -2898,8 +2989,9 @@
         if (curTime > 0 && Number.isFinite(vid.duration)) {
           vid.currentTime = Math.min(curTime, Math.max(0, vid.duration - 1));
         }
+        vid.playbackRate = curRate;
       } catch (e) {}
-      if (!wasPaused) vid.play().catch(() => {});
+      if (!wasPaused) safePlayVideo(vid);
     }, { once: true });
   };
 
@@ -2920,8 +3012,10 @@
     if (!safe) return;
 
     const vid = document.getElementById('mainVideo');
+    if ((vid.getAttribute('src') || '') === safe) { hideFastLoader(); return; }
     const curTime = Number(vid.currentTime) || 0;
     const wasPaused = vid.paused;
+    const curRate = vid.playbackRate;
     showFastLoader();
     vid.src = safe;
     const restoreTime = () => {
@@ -2929,8 +3023,9 @@
         if (curTime > 0 && Number.isFinite(vid.duration)) {
           vid.currentTime = Math.min(curTime, Math.max(0, vid.duration - 1));
         }
+        vid.playbackRate = curRate;
       } catch (e) {}
-      if (!wasPaused) vid.play().catch(() => {});
+      if (!wasPaused) safePlayVideo(vid);
     };
     vid.addEventListener('loadedmetadata', restoreTime, { once: true });
   };
@@ -2980,13 +3075,14 @@
         hideFastLoader();
         return;
       }
-      if (curEp && !lockedQualityMode) {
+      if (curEp && !lockedQualityMode && bufferFallbackCount < 2) {
         const avail = getAvailableQualitiesForEp(curEp);
         const keys = Object.keys(avail);
         if (keys.length > 1) {
           const curKey = selectedQualityMode !== 'auto' ? selectedQualityMode : activeAutoQuality;
           const fallbackOrder = ['480', '720', '1080'].filter(k => k !== curKey && avail[k]);
           if (fallbackOrder.length) {
+            bufferFallbackCount += 1;
             const nextQ = fallbackOrder[0];
             selectedQualityMode = nextQ;
             activeAutoQuality = nextQ;
@@ -3086,7 +3182,7 @@
     const vid = document.getElementById('mainVideo');
     const subtitleTrack = document.getElementById('mainSubtitleTrack');
     const subtitleUrl = safeMediaUrl(curEp.subUrl, 'video');
-    if (subtitleTrack) { if (subtitleUrl) { subtitleTrack.src = subtitleUrl; subtitleTrack.track.mode = 'showing'; } else { subtitleTrack.removeAttribute('src'); subtitleTrack.track.mode = 'disabled'; } }
+    if (subtitleTrack) { try { if (subtitleUrl) { subtitleTrack.src = subtitleUrl; if (subtitleTrack.track) subtitleTrack.track.mode = 'showing'; } else { subtitleTrack.removeAttribute('src'); if (subtitleTrack.track) subtitleTrack.track.mode = 'disabled'; } } catch (e) {} }
     lastProgressSave = 0;
 
     const embFrame = document.getElementById('mainEmbedFrame');
@@ -3103,7 +3199,8 @@
       }
     } else {
       if (embFrame) {
-        embFrame.src = '';
+        const curEmb = embFrame.getAttribute('src') || '';
+        if (curEmb && curEmb !== 'about:blank') embFrame.src = 'about:blank';
         embFrame.style.display = 'none';
       }
       vid.style.display = 'block';
@@ -3120,7 +3217,7 @@
           }
         };
         vid.addEventListener('loadedmetadata', resumeProgress, { once: true });
-        try { vid.load(); } catch (e) {}
+        // Setting .src already starts loading; an extra load() restarted it.
         safePlayVideo(vid);
       }
     }
@@ -3353,18 +3450,28 @@
   };
 
   let userDidManualSeek = false;
+  let _seekThrottleTimer = null;
+  let _pendingSeekTime = null;
   window.onYtSeek = (e) => {
     const v = document.getElementById('mainVideo');
     if (v && Number.isFinite(v.duration) && v.duration > 0) {
       userDidManualSeek = true;
-      const targetTime = Math.min(Math.max(0, (Number(e.target.value) / 100) * v.duration), Math.max(0, v.duration - 0.5));
-      try { v.currentTime = targetTime; } catch (err) {}
-      if (curAnime && curEp && curAnime.id !== 'trailer' && curAnime.id !== 'offline') {
-        const progress = readJSON('m99_progress', {});
-        progress[`${curAnime.id}:${curEp.id}`] = { time: Math.floor(targetTime), duration: Math.floor(v.duration), updatedAt: Date.now() };
-        writeJSON('m99_progress', progress);
+      _pendingSeekTime = Math.min(Math.max(0, (Number(e.target.value) / 100) * v.duration), Math.max(0, v.duration - 0.5));
+      const timeEl = document.getElementById('ytTimeLabel');
+      if (timeEl) timeEl.textContent = `${formatYtTime(_pendingSeekTime)} / ${formatYtTime(v.duration)}`;
+      // Dragging fires dozens of input events; seek at most every 150ms and
+      // save progress once (on seeked / pause / close), not per event.
+      if (!_seekThrottleTimer) {
+        _seekThrottleTimer = setTimeout(() => {
+          _seekThrottleTimer = null;
+          const vv = document.getElementById('mainVideo');
+          if (vv && _pendingSeekTime !== null) {
+            try { vv.currentTime = _pendingSeekTime; } catch (err) {}
+            _pendingSeekTime = null;
+            if (vv.paused && vv.getAttribute('src')) safePlayVideo(vv);
+          }
+        }, 150);
       }
-      if (v.paused && v.src) safePlayVideo(v);
     }
     showYtControlsTemporarily();
   };
@@ -3381,46 +3488,153 @@
 
   const spdList = [1, 1.25, 1.5, 2, 0.75]; let spdIdx = 0;
 
+  // --- Fullscreen playback preservation ---
+  // Entering/exiting fullscreen (and the orientation change with it) fires
+  // window blur / visibility events in Android Chrome & WebViews. The old
+  // blur handler hard-stopped playback: currentTime = 0, src removed, iframe
+  // blanked -- so the episode restarted from the beginning after fullscreen.
+  // Now: capture position/state before every transition, never destroy the
+  // media element during a transition, and restore if a WebView reset it.
+  let fsSavedState = null;
+  let fsTransitionUntil = 0;
+  function capturePlaybackState() {
+    const v = document.getElementById('mainVideo');
+    const emb = document.getElementById('mainEmbedFrame');
+    const embedSrc = emb && emb.style.display !== 'none' ? (emb.getAttribute('src') || '') : '';
+    const next = {
+      epKey: (curAnime && curEp) ? `${curAnime.id}:${curEp.id}` : '',
+      time: v ? (Number(v.currentTime) || 0) : 0,
+      wasPlaying: v ? (!v.paused && !v.ended) : false,
+      src: v ? (v.getAttribute('src') || '') : '',
+      embedSrc: (embedSrc && embedSrc !== 'about:blank') ? embedSrc : '',
+      rate: v ? (Number(v.playbackRate) || 1) : 1,
+      at: Date.now()
+    };
+    // If a WebView already reset the element during the transition, do not
+    // overwrite the good captured state with the wiped one.
+    const prev = fsSavedState;
+    const inTransition = Date.now() < fsTransitionUntil || isLandscapeLocked;
+    if (inTransition && prev && prev.epKey === next.epKey && prev.src &&
+        (!next.src || (next.time < 1 && prev.time > 5)) &&
+        Date.now() - prev.at < 30000) {
+      return prev;
+    }
+    fsSavedState = next;
+    return fsSavedState;
+  }
+  function saveProgressNow() {
+    const v = document.getElementById('mainVideo');
+    if (!v || !curAnime || !curEp) return;
+    if (curAnime.id === 'trailer' || curAnime.id === 'offline') return;
+    if (!Number.isFinite(v.duration) || v.duration <= 0 || !(v.currentTime > 0)) return;
+    const progress = readJSON('m99_progress', {});
+    progress[`${curAnime.id}:${curEp.id}`] = { time: Math.floor(v.currentTime), duration: Math.floor(v.duration), updatedAt: Date.now() };
+    writeJSON('m99_progress', progress);
+    let hist = readJSON('m99_history', []).filter(h => h.animeId !== curAnime.id);
+    hist.unshift({ animeId: curAnime.id, title: curAnime.title, poster: curAnime.poster, epIdx: curAnime.episodes.findIndex(e => e.id === curEp.id), season: curSeason, epNum: curEp.num, timeStr: formatDurationCompact(v.currentTime) });
+    writeJSON('m99_history', hist.slice(0, 15));
+    lastProgressSave = Date.now();
+  }
+  window.saveProgressNow = saveProgressNow;
+  function restorePlaybackAfterFullscreen() {
+    const saved = fsSavedState;
+    if (!saved) return;
+    if (document.getElementById('playerScreen')?.style.display !== 'flex') return;
+    if (!curAnime || !curEp || saved.epKey !== `${curAnime.id}:${curEp.id}`) return;
+    const v = document.getElementById('mainVideo');
+    const emb = document.getElementById('mainEmbedFrame');
+    // Embedded player: position cannot be read cross-origin, so the fix is
+    // to never blank/reload the iframe during fullscreen. Only restore its
+    // src if something else cleared it.
+    if (saved.embedSrc && emb) {
+      const cur = emb.getAttribute('src') || '';
+      if (!cur || cur === 'about:blank') { emb.src = saved.embedSrc; emb.style.display = 'block'; }
+      return;
+    }
+    if (!v || !saved.src) return;
+    const seekAndResume = () => {
+      try {
+        if (saved.time > 1 && Number.isFinite(v.duration) && v.duration > 0 &&
+            Math.abs((Number(v.currentTime) || 0) - saved.time) > 2) {
+          v.currentTime = Math.min(saved.time, Math.max(0, v.duration - 0.5));
+        }
+        if (saved.rate && Math.abs(v.playbackRate - saved.rate) > 0.01) v.playbackRate = saved.rate;
+      } catch (e) {}
+      if (saved.wasPlaying && v.paused) safePlayVideo(v);
+    };
+    const curSrc = v.getAttribute('src') || '';
+    if (!curSrc) {
+      // A WebView reset the element: put the same source back and seek.
+      v.muted = false; v.volume = 1;
+      v.src = saved.src;
+      v.addEventListener('loadedmetadata', seekAndResume, { once: true });
+    } else if (v.readyState >= 1) {
+      seekAndResume();
+    } else {
+      v.addEventListener('loadedmetadata', seekAndResume, { once: true });
+    }
+  }
+  function markFullscreenTransition() {
+    fsTransitionUntil = Date.now() + 1500;
+    capturePlaybackState();
+    saveProgressNow();
+  }
+
   window.toggleLandscapeFull = () => {
     playUiSound('nav');
+    if (isLandscapeLocked) { exitLandscapeFull(); return; }
     const st = document.getElementById('videoStage');
     const btn = document.getElementById('fullToggleBtn');
-    isLandscapeLocked = !isLandscapeLocked;
-    if (isLandscapeLocked) {
-      st.classList.add('pseudo-landscape');
-      document.body.classList.add('in-landscape-full');
-      if (btn) btn.textContent = '✕ Exit Full';
-      document.body.style.overflow = 'hidden';
-      try {
-        const docEl = document.documentElement;
-        if (docEl.requestFullscreen) docEl.requestFullscreen().catch(() => {});
-        else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
-      } catch (e) {}
-    } else {
-      st.classList.remove('pseudo-landscape');
-      document.body.classList.remove('in-landscape-full');
-      if (btn) btn.textContent = '⛶ Full';
-      document.body.style.overflow = '';
-      try {
-        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-        else if (document.webkitFullscreenElement) document.webkitExitFullscreen();
-      } catch (e) {}
+    markFullscreenTransition();
+    isLandscapeLocked = true;
+    // Pseudo-landscape is the fallback; if native fullscreen on the stage
+    // succeeds, the :fullscreen CSS overrides the rotation transform.
+    if (st) st.classList.add('pseudo-landscape');
+    document.body.classList.add('in-landscape-full');
+    if (btn) btn.textContent = '✕ Exit Full';
+    document.body.style.overflow = 'hidden';
+    try {
+      const req = st && (st.requestFullscreen || st.webkitRequestFullscreen);
+      if (req) {
+        const p = req.call(st);
+        if (p && typeof p.catch === 'function') p.catch(() => {}); // pseudo-landscape fallback stays
+      }
+    } catch (e) {
+      try { st && st.webkitRequestFullscreen && st.webkitRequestFullscreen(); } catch (e2) {}
     }
+    try {
+      if (screen.orientation && screen.orientation.lock) {
+        const lp = screen.orientation.lock('landscape');
+        if (lp && typeof lp.catch === 'function') lp.catch(() => {});
+      }
+    } catch (e) {}
     showYtControlsTemporarily();
+    setTimeout(restorePlaybackAfterFullscreen, 350);
   };
 
   window.exitLandscapeFull = () => {
     const st = document.getElementById('videoStage');
     const btn = document.getElementById('fullToggleBtn');
+    const wasLocked = isLandscapeLocked;
+    if (wasLocked) markFullscreenTransition();
     isLandscapeLocked = false;
     if (st) st.classList.remove('pseudo-landscape');
     document.body.classList.remove('in-landscape-full');
     if (btn) btn.textContent = '⛶ Full';
     document.body.style.overflow = '';
     try {
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-      else if (document.webkitFullscreenElement) document.webkitExitFullscreen();
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
     } catch (e) {}
+    try {
+      if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+    } catch (e) {}
+    if (wasLocked) {
+      // Restore after the exit transition settles; position/src are preserved,
+      // this only repairs a WebView that reset the element anyway.
+      setTimeout(restorePlaybackAfterFullscreen, 300);
+      setTimeout(restorePlaybackAfterFullscreen, 900);
+    }
   };
 
   window.toggleLock = () => {
@@ -3441,26 +3655,26 @@
   };
 
   let lastProgressSave = 0;
+  let _lastProgressUiAt = 0;
   window.onVideoProgress = () => {
     const v = document.getElementById('mainVideo'); if (!curEp || !v.duration) return;
-    const seekEl = document.getElementById('ytSeekBar');
-    const timeEl = document.getElementById('ytTimeLabel');
-    const ppBtn = document.getElementById('ytPlayPauseBtn');
-    if (ppBtn) ppBtn.textContent = v.paused ? '▶' : '⏸';
-    if (seekEl && Number.isFinite(v.duration) && v.duration > 0) {
-      seekEl.value = (v.currentTime / v.duration) * 100;
+    // timeupdate fires ~4x/sec; DOM writes at 5Hz are plenty for the seek UI.
+    const nowMs = Date.now();
+    if (nowMs - _lastProgressUiAt >= 200) {
+      _lastProgressUiAt = nowMs;
+      const seekEl = document.getElementById('ytSeekBar');
+      const timeEl = document.getElementById('ytTimeLabel');
+      const ppBtn = document.getElementById('ytPlayPauseBtn');
+      if (ppBtn) ppBtn.textContent = v.paused ? '▶' : '⏸';
+      if (seekEl && Number.isFinite(v.duration) && v.duration > 0 && document.activeElement !== seekEl) {
+        seekEl.value = (v.currentTime / v.duration) * 100;
+      }
+      if (timeEl) {
+        timeEl.textContent = `${formatYtTime(v.currentTime)} / ${formatYtTime(v.duration)}`;
+      }
     }
-    if (timeEl) {
-      timeEl.textContent = `${formatYtTime(v.currentTime)} / ${formatYtTime(v.duration)}`;
-    }
-    if (curAnime && curAnime.id !== 'trailer' && curAnime.id !== 'offline' && Date.now() - lastProgressSave > 12000) {
-      const progress = readJSON('m99_progress', {});
-      progress[`${curAnime.id}:${curEp.id}`] = { time: Math.floor(v.currentTime), duration: Math.floor(v.duration), updatedAt: Date.now() };
-      writeJSON('m99_progress', progress);
-      let hist = readJSON('m99_history', []).filter(h => h.animeId !== curAnime.id);
-      hist.unshift({ animeId: curAnime.id, title: curAnime.title, poster: curAnime.poster, epIdx: curAnime.episodes.findIndex(e => e.id === curEp.id), season: curSeason, epNum: curEp.num, timeStr: formatDurationCompact(v.currentTime) });
-      writeJSON('m99_history', hist.slice(0, 15));
-      lastProgressSave = Date.now();
+    if (curAnime && curAnime.id !== 'trailer' && curAnime.id !== 'offline' && nowMs - lastProgressSave > 8000) {
+      saveProgressNow();
     }
   };
 
@@ -3476,18 +3690,23 @@
   window.stopAutoplay = () => { clearInterval(autoTimer); };
   window.videoPlaybackError = () => {
     hideFastLoader();
-    if (!curEp) return;
+    if (!curEp || bufferFallbackCount >= 2) return; // stop error->switch loops
     const avail = getAvailableQualitiesForEp(curEp);
     const keys = Object.keys(avail);
     if (keys.length > 1) {
       const curKey = selectedQualityMode !== 'auto' ? selectedQualityMode : activeAutoQuality;
       const altKey = keys.find(k => k !== curKey);
       if (altKey && avail[altKey]) {
+        bufferFallbackCount += 1;
         selectedQualityMode = altKey;
         activeAutoQuality = altKey;
         updateQualityUI();
         const vid = document.getElementById('mainVideo');
+        const t = Number(vid.currentTime) || 0;
         vid.src = safeMediaUrl(avail[altKey], 'video');
+        vid.addEventListener('loadedmetadata', () => {
+          try { if (t > 0 && Number.isFinite(vid.duration)) vid.currentTime = Math.min(t, Math.max(0, vid.duration - 1)); } catch (e) {}
+        }, { once: true });
         safePlayVideo(vid);
       }
     }
@@ -3603,6 +3822,7 @@
 
   window.closePlayer = (fromPop = false) => {
     if (!fromPop) playUiSound('back');
+    saveProgressNow();
     // Invalidate pending playback and stop every media source before hiding UI.
     forceStopAllPlayerAudio();
     exitLandscapeFull();
@@ -3618,6 +3838,7 @@
     screenLocked = false; if (v) v.controls = true; document.getElementById('lockOnlyWrap').classList.remove('visible');
     if (offlineObjectUrl) { URL.revokeObjectURL(offlineObjectUrl); offlineObjectUrl = null; }
     renderContinueWatching();
+    if (_renderPendingAfterPlayer) { _renderPendingAfterPlayer = false; renderEverything(); }
   };
 
   const MANGA99_APP_LINK = 'https://manga99in.netlify.app';
@@ -3671,14 +3892,17 @@
   async function checkIfCurrentEpDownloaded(animeId, epId, btnEl) {
     try {
       const db = await openVaultDB();
-      const all = await new Promise((res, rej) => {
-        const req = db.transaction('episodes', 'readonly').objectStore('episodes').getAll();
+      // getAll() loaded every downloaded episode blob into memory just to
+      // check existence -- a hang on phones with several downloads.
+      const keys = await new Promise((res, rej) => {
+        const req = db.transaction('episodes', 'readonly').objectStore('episodes').getAllKeys();
         req.onsuccess = () => res(req.result || []);
         req.onerror = () => rej(req.error);
       });
       db.close();
       if (!curAnime || !curEp || curAnime.id !== animeId || curEp.id !== epId) return;
-      const found = all.some(it => it && it.animeId === animeId && it.epId === epId);
+      const prefix = `${animeId}_${epId}_`;
+      const found = keys.some(k => String(k).startsWith(prefix));
       if (found && btnEl) btnEl.textContent = '✅ डाउनलोड है';
     } catch (e) {}
   }
@@ -3846,6 +4070,7 @@
     const wl = readJSON('m99_watchlist', []);
     const savedList = (cloudState.animeList || []).filter(a => wl.includes(a.id));
     document.getElementById('watchlistCountLabel').textContent = `${savedList.length} Saved`;
+    if (!document.getElementById('tabProfile')?.classList.contains('active')) return;
     document.getElementById('profileWatchlistRow').innerHTML = savedList.length ? savedList.map(a => {
       const poster = safeMediaUrl(a.poster, 'image');
       return `<div class="poster-card h-item" onclick="launchPlayer(${jsArg(a.id)})"><div class="poster-img-wrap"><span class="badge-saved">❤️ Saved</span>${renderPosterImgTag(a.poster, a.title)}</div><div class="poster-title">${escapeHtml(a.title)}</div></div>`;
@@ -4052,10 +4277,13 @@
     }
   }
 
+  let _lastAdGuideLeft = -1;
   function renderExternalAdGuideInsideBox(cfg, totalSec, elapsedSec = 0) {
     const area = document.getElementById('adCustomRenderArea');
     if (!area) return;
     const left = Math.max(0, totalSec - elapsedSec);
+    if (left === _lastAdGuideLeft && area.innerHTML) return;
+    _lastAdGuideLeft = left;
     area.innerHTML = `
       <div style="padding:14px 12px; background:linear-gradient(135deg, rgba(255,94,0,0.20), rgba(59,130,246,0.14)); border-radius:12px; border:1px solid rgba(255,255,255,0.12);">
         <div style="font-size:14px; font-weight:900; color:#fff;">🌐 बाहर Chrome / Google वेबसाइट पर ऐड खुला है</div>
@@ -4205,7 +4433,7 @@
     clearInterval(adCountdownInterval);
     adCountdownInterval = setInterval(() => {
       if (syncAdTimerProgress()) clearInterval(adCountdownInterval);
-    }, 350);
+    }, 1000);
   };
 
   function restoreActiveAdSessionOnResume() {
@@ -4236,7 +4464,7 @@
       clearInterval(adCountdownInterval);
       adCountdownInterval = setInterval(() => {
         if (syncAdTimerProgress()) clearInterval(adCountdownInterval);
-      }, 350);
+      }, 1000);
     }
   }
 
@@ -4400,6 +4628,11 @@
     filterExistingSeriesDropdown();
   };
 
+  let _adminSearchTimer = null;
+  window.debouncedAdminSearch = () => {
+    clearTimeout(_adminSearchTimer);
+    _adminSearchTimer = setTimeout(() => renderAdminSeriesOnly(), 200);
+  };
   window.renderAdminSeriesOnly = () => {
     const box = document.getElementById('adminSeriesList');
     if (!box) return;
@@ -4932,14 +5165,32 @@
 
   
 
-  window.addEventListener('beforeunload', () => {
-    forceStopAllPlayerAudio();
-  });
-
+  // Soft pause: stops audio immediately but keeps src + currentTime intact,
+  // so returning (or exiting fullscreen) never restarts the episode.
+  let embedSrcBeforeHide = '';
+  function softPausePlayback() {
+    capturePlaybackState();
+    saveProgressNow();
+    const v = document.getElementById('mainVideo');
+    if (v && !v.paused) { try { v.pause(); } catch (e) {} }
+    const ppBtn = document.getElementById('ytPlayPauseBtn');
+    if (ppBtn) ppBtn.textContent = '▶';
+  }
   function stopPlaybackWhenAppLeaves() {
-    // Stop both native video and embedded playback immediately when app is closed,
-    // minimized, or the Android 3-lines (Recents) menu is pressed.
-    forceStopAllPlayerAudio();
+    // App truly hidden/minimized: pause native video (position preserved).
+    // Embedded players cannot be paused cross-origin, so blank only the
+    // iframe here -- never on blur/fullscreen -- and remember its src.
+    if (!document.hidden && (Date.now() < fsTransitionUntil || isLandscapeLocked ||
+        document.fullscreenElement || document.webkitFullscreenElement)) {
+      return; // fullscreen/orientation transition, not leaving the app
+    }
+    softPausePlayback();
+    const emb = document.getElementById('mainEmbedFrame');
+    if (emb && emb.style.display !== 'none') {
+      const cur = emb.getAttribute('src') || '';
+      if (cur && cur !== 'about:blank') embedSrcBeforeHide = cur;
+      emb.src = 'about:blank';
+    }
     pausedVideoOnTabSwitch = false;
     try {
       if (audioCtx && audioCtx.state === 'running') audioCtx.suspend().catch(() => {});
@@ -4947,14 +5198,27 @@
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stopPlaybackWhenAppLeaves();
-    // Deliberately do not auto-resume when the app returns to the foreground.
+    if (document.hidden) {
+      stopPlaybackWhenAppLeaves();
+    } else if (embedSrcBeforeHide &&
+               document.getElementById('playerScreen')?.style.display === 'flex') {
+      // Restore the embed the user was watching (cross-origin players cannot
+      // resume mid-episode; this only happens after truly leaving the app).
+      const emb = document.getElementById('mainEmbedFrame');
+      if (emb && (!emb.getAttribute('src') || emb.getAttribute('src') === 'about:blank')) {
+        emb.src = embedSrcBeforeHide;
+        emb.style.display = 'block';
+      }
+      embedSrcBeforeHide = '';
+    }
+    // Deliberately do not auto-resume native video on return.
   });
-  // Android 3-lines (Recents / Overview) button triggers window blur even before visibilitychange
-  window.addEventListener('blur', stopPlaybackWhenAppLeaves);
-  window.addEventListener('freeze', stopPlaybackWhenAppLeaves);
-  document.addEventListener('pause', stopPlaybackWhenAppLeaves, false);
-  window.addEventListener('unload', stopPlaybackWhenAppLeaves);
+  // NOTE: window blur also fires during fullscreen enter/exit, orientation
+  // change and the notification shade. Hard-stopping on blur was the root
+  // cause of "episode restarts from the beginning after fullscreen".
+  window.addEventListener('blur', () => { saveProgressNow(); });
+  window.addEventListener('pagehide', () => { saveProgressNow(); });
+  window.addEventListener('beforeunload', () => { saveProgressNow(); });
 
   const ADMIN_GMAIL_ID = 'abhaybansal6293@gmail.com';
   let gmailAuthMode = 'signup';
@@ -4968,13 +5232,6 @@
     return Boolean(adminOpen || savedGmail === ADMIN_GMAIL_ID || isSubAdminGmail(savedGmail));
   }
 
-  // Compatibility guard for any player state change that leaves the player hidden.
-  function enforceMasterAudioClean() {
-    const pScreen = document.getElementById('playerScreen');
-    if (!pScreen || pScreen.style.display !== 'flex' || document.hidden) {
-      forceStopAllPlayerAudio();
-    }
-  }
 
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('button, .nav-btn, .poster-card, .ep-pill-btn');
